@@ -129,12 +129,12 @@ onBeforeUnmount(() => {
   justify-content: center;
   gap: 10px;
   padding: 24px;
-  color: rgb(100 100 100);
+  color: var(--wr-c-text-muted);
   text-align: center;
 }
 
 .resume-load-state--error {
-  color: #b91c1c;
+  color: var(--wr-c-danger);
 }
 
 .resume-load-state--error > div {

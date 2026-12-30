@@ -78,10 +78,11 @@ async function loadDraft() {
   top: calc(100% + 7px);
   left: 0;
   max-width: min(560px, 90vw);
+  border: 1px solid color-mix(in srgb, var(--wr-c-danger), transparent 72%);
   border-radius: 8px;
   padding: 7px 10px;
-  color: #b91c1c;
-  background: #fef2f2;
+  color: var(--wr-c-danger);
+  background: var(--wr-c-danger-soft);
   box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
 }
 

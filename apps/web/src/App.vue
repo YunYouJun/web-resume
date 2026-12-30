@@ -28,6 +28,9 @@ watch(locale, (value) => {
 if (isClient) {
   watchEffect(() => {
     document.documentElement.classList.toggle('dark', isDark.value)
+    const themeColor = document.querySelector('meta[name="theme-color"]')
+    if (themeColor)
+      themeColor.setAttribute('content', isDark.value ? '#111214' : '#f4f5ef')
   })
 }
 

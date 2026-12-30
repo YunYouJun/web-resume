@@ -391,8 +391,8 @@ onMounted(() => {
 .template-market-data__notice {
   border-radius: 999px;
   padding: 3px 7px;
-  color: #8a4b08;
-  background: #fff4d6;
+  color: var(--wr-c-warning);
+  background: var(--wr-c-warning-soft);
   font-size: 10px;
   font-weight: 700;
 }

@@ -167,7 +167,7 @@ function convert() {
   }
 
   code {
-    color: #b45309;
+    color: var(--wr-c-warning);
     font-size: 12px;
   }
 }
@@ -176,7 +176,7 @@ function convert() {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #15803d !important;
+  color: var(--wr-c-success) !important;
 }
 
 @media (max-width: 640px) {

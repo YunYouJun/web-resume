@@ -98,13 +98,9 @@ const { t } = useI18n()
 .info-page__intro {
   max-width: 680px;
   margin: 18px 0 0;
-  color: rgb(100 100 100);
+  color: var(--wr-c-text-muted);
   font-size: 17px;
   line-height: 1.7;
-}
-
-.dark .info-page__intro {
-  color: rgb(175 175 175);
 }
 
 .info-page__updated {
@@ -199,7 +195,7 @@ const { t } = useI18n()
   }
 
   a {
-    color: rgb(100 100 100);
+    color: var(--wr-c-text-muted);
     font-size: 13px;
   }
 }

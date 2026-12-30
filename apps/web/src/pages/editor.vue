@@ -42,8 +42,9 @@ watch(() => app.isPrinting, (val) => {
       >
         <div
           overflow="auto"
+          class="editor-preview-scroll"
           :class="{
-            'fixed top-0 left-0 right-0 bottom-0 bg-white dark:bg-black w-full': isFullscreen,
+            'fixed top-0 left-0 right-0 bottom-0 w-full': isFullscreen,
             'w-full h-full absolute': !isFullscreen,
           }"
         >
@@ -81,10 +82,10 @@ watch(() => app.isPrinting, (val) => {
     </div>
   </div>
 
-  <div v-else z-101 relative bg-white dark:bg-black>
+  <div v-else z-101 relative class="editor-fullscreen-layer">
     <div
       overflow="auto"
-      class="bg-white dark:bg-black w-full"
+      class="editor-fullscreen-layer w-full"
     >
       <ResumeAll
         v-if="editorStore.resumeJson"
@@ -119,12 +120,26 @@ watch(() => app.isPrinting, (val) => {
   height: calc(100dvh - var(--top-nav-height) - var(--bottom-menu-height));
 }
 
+.editor-preview-scroll,
+.editor-fullscreen-layer {
+  background: var(--wr-c-resume-bg);
+}
+
 .editor-fullscreen-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: 44px;
   min-height: 44px;
+  color: var(--wr-c-text);
+  background: color-mix(in srgb, var(--wr-c-bg), transparent 20%);
+  backdrop-filter: blur(8px);
+
+  &:hover {
+    color: var(--wr-c-text);
+    background: var(--wr-c-hover);
+    opacity: 1;
+  }
 
   &:focus-visible {
     outline: 2px solid var(--wr-c-link);
@@ -134,7 +149,7 @@ watch(() => app.isPrinting, (val) => {
 
 .preview-container {
   height: 100%;
-  border: 1px solid var(--wr-c-border);
+  border: 1px solid var(--wr-c-divider);
   padding: 0;
   overflow: hidden;
 }
@@ -146,6 +161,6 @@ watch(() => app.isPrinting, (val) => {
 }
 
 .resume-container {
-  border-right: 1px solid var(--wr-c-border);
+  border-right: 1px solid var(--wr-c-divider);
 }
 </style>

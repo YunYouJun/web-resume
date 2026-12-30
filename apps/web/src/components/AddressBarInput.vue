@@ -1,14 +1,17 @@
 <script lang="ts" setup>
 import type { ResumeItem } from '~/types'
 import {
-  Combobox,
-  ComboboxButton,
+  ComboboxAnchor,
+  ComboboxContent,
+  ComboboxEmpty,
   ComboboxInput,
-  ComboboxLabel,
-  ComboboxOption,
-  ComboboxOptions,
-  TransitionRoot,
-} from '@headlessui/vue'
+  ComboboxItem,
+  ComboboxItemIndicator,
+  ComboboxPortal,
+  ComboboxRoot,
+  ComboboxTrigger,
+  ComboboxViewport,
+} from 'reka-ui'
 import { resumeExamples } from '~/utils'
 
 const emit = defineEmits<{
@@ -19,21 +22,11 @@ const app = useAppStore()
 const editor = useEditorStore()
 const { t } = useI18n()
 
+const open = ref(false)
 const draftUrl = ref(app.curResume.url)
-const selectedResume = ref<ResumeItem | null>({ ...app.curResume })
-
-function displayValue() {
-  return draftUrl.value
-}
-
-function onInputChange(event: Event) {
-  draftUrl.value = (event.target as HTMLInputElement).value
-}
 
 watch(() => app.curResume.url, (url) => {
   draftUrl.value = url
-  if (selectedResume.value?.url !== url)
-    selectedResume.value = { ...app.curResume }
 })
 
 const filteredResume = computed<ResumeItem[]>(() => {
@@ -52,105 +45,109 @@ async function load(resume: ResumeItem = { url: draftUrl.value }) {
   const loaded = await editor.goToResume(resume)
   if (loaded) {
     draftUrl.value = app.curResume.url
+    open.value = false
     emit('loaded')
   }
   return loaded
 }
 
-watch(selectedResume, async (resume) => {
-  if (!resume)
-    return
+function isExampleUrl(url: string) {
+  return resumeExamples.some(example => example.url === url)
+}
+
+async function selectRecent(resume: ResumeItem) {
   draftUrl.value = resume.url
+  open.value = false
   if (resume.url !== app.curResume.url)
     await load(resume)
-})
+}
+
+function onInputEnter(event: KeyboardEvent) {
+  event.preventDefault()
+  void load()
+}
 
 defineExpose({ load })
 </script>
 
 <template>
-  <Combobox v-model="selectedResume" nullable by="url">
-    <div class="resume-source-input">
-      <ComboboxLabel class="sr-only">
-        {{ t('resume_source.label') }}
-      </ComboboxLabel>
-      <div class="resume-source-input__field">
-        <ComboboxInput
-          class="wr-field-control resume-source-input__control"
-          :display-value="displayValue"
-          :placeholder="t('home.address_placeholder')"
-          :aria-label="t('resume_source.label')"
-          autocomplete="url"
-          @change="onInputChange"
-          @keydown.enter.prevent="load()"
-        />
-        <ComboboxButton
-          class="command-button resume-source-input__history"
-          :aria-label="t('command.group.recent')"
-        >
-          <div i-ri-history-line aria-hidden="true" />
-        </ComboboxButton>
-      </div>
-
-      <TransitionRoot
-        leave="transition ease-in duration-100"
-        leave-from="opacity-100"
-        leave-to="opacity-0"
+  <ComboboxRoot
+    v-model:open="open"
+    v-model:search-term="draftUrl"
+    :model-value="app.curResume.url"
+    :ignore-filter="true"
+    :open-on-click="false"
+    class="resume-source-input"
+  >
+    <label class="sr-only">
+      {{ t('resume_source.label') }}
+    </label>
+    <ComboboxAnchor class="resume-source-input__field">
+      <ComboboxInput
+        v-model="draftUrl"
+        class="wr-field-control resume-source-input__control"
+        :placeholder="t('home.address_placeholder')"
+        :aria-label="t('resume_source.label')"
+        autocomplete="url"
+        @keydown.enter="onInputEnter"
+      />
+      <ComboboxTrigger
+        class="command-button resume-source-input__history"
+        :aria-label="t('command.group.recent')"
       >
-        <ComboboxOptions
-          class="resume-source-input__options"
-          :aria-label="t('resume_source.recent_title')"
-        >
-          <li class="resume-source-input__header" role="presentation">
-            <strong>{{ t('resume_source.recent_title') }}</strong>
-            <span>{{ t('resume_source.recent_description') }}</span>
-          </li>
+        <div i-ri-history-line aria-hidden="true" />
+      </ComboboxTrigger>
+    </ComboboxAnchor>
 
-          <li
-            v-if="filteredResume.length === 0"
-            class="resume-source-input__empty"
-            role="presentation"
-          >
+    <ComboboxPortal>
+      <ComboboxContent
+        class="resume-source-input__options"
+        position="popper"
+        :side-offset="6"
+        align="start"
+        :aria-label="t('resume_source.recent_title')"
+      >
+        <div class="resume-source-input__header" role="presentation">
+          <strong>{{ t('resume_source.recent_title') }}</strong>
+          <span>{{ t('resume_source.recent_description') }}</span>
+        </div>
+
+        <ComboboxViewport class="resume-source-input__viewport">
+          <ComboboxEmpty class="resume-source-input__empty">
             {{ t('not-found') }}
-          </li>
+          </ComboboxEmpty>
 
-          <ComboboxOption
+          <ComboboxItem
             v-for="resume in filteredResume"
             :key="resume.url"
-            v-slot="{ active, selected }"
-            as="template"
-            :value="resume"
+            :value="resume.url"
+            :text-value="`${resume.title || ''} ${resume.url}`"
+            class="resume-source-input__option"
+            :class="{ 'is-selected': resume.url === app.curResume.url }"
+            @select.prevent="selectRecent(resume)"
           >
-            <li
-              class="resume-source-input__option"
-              :class="{ 'is-active': active, 'is-selected': selected }"
+            <span class="resume-source-input__option-text">
+              <strong>{{ resume.title || t('resume_source.untitled') }}</strong>
+              <span :title="resume.url">{{ resume.url }}</span>
+            </span>
+            <ComboboxItemIndicator class="resume-source-input__selected">
+              <span i-ri-check-line aria-hidden="true" />
+            </ComboboxItemIndicator>
+            <button
+              v-if="!isExampleUrl(resume.url)"
+              type="button"
+              class="command-button resume-source-input__remove"
+              :aria-label="`${t('command.remove_recent')}: ${resume.title || resume.url}`"
+              @pointerdown.stop
+              @click.stop.prevent="app.removeResume(resume)"
             >
-              <span class="resume-source-input__option-text">
-                <strong>{{ resume.title || t('resume_source.untitled') }}</strong>
-                <span :title="resume.url">{{ resume.url }}</span>
-              </span>
-              <span
-                v-if="selected"
-                class="resume-source-input__selected"
-                aria-hidden="true"
-              >
-                <span i-ri-check-line />
-              </span>
-              <button
-                v-if="!resumeExamples.some(example => example.url === resume.url)"
-                type="button"
-                class="command-button resume-source-input__remove"
-                :aria-label="`${t('command.remove_recent')}: ${resume.title || resume.url}`"
-                @click.stop.prevent="app.removeResume(resume)"
-              >
-                <div i-ri-close-line aria-hidden="true" />
-              </button>
-            </li>
-          </ComboboxOption>
-        </ComboboxOptions>
-      </TransitionRoot>
-    </div>
-  </Combobox>
+              <div i-ri-close-line aria-hidden="true" />
+            </button>
+          </ComboboxItem>
+        </ComboboxViewport>
+      </ComboboxContent>
+    </ComboboxPortal>
+  </ComboboxRoot>
 </template>
 
 <style lang="scss" scoped>
@@ -184,27 +181,31 @@ defineExpose({ load })
   transform: translateY(-50%);
 }
 
-.resume-source-input__options {
-  position: absolute;
-  z-index: var(--overlay-z-index);
-  top: calc(100% + 6px);
-  width: min(520px, 100%);
+:global(.resume-source-input__options) {
+  z-index: calc(var(--overlay-z-index) + 10);
+  width: min(520px, max(var(--reka-combobox-trigger-width), 280px));
   max-height: min(320px, 50vh);
-  overflow-y: auto;
-  border: 1px solid rgb(127 127 127 / 20%);
+  overflow: hidden;
+  border: 1px solid var(--wr-c-divider);
   border-radius: 12px;
   padding: 5px;
+  color: var(--wr-c-text);
   background: var(--wr-c-bg);
-  box-shadow: 0 16px 40px rgb(0 0 0 / 16%);
+  box-shadow: var(--wr-shadow-overlay);
 }
 
-.resume-source-input__header {
+:global(.resume-source-input__viewport) {
+  max-height: min(260px, 42vh);
+  overflow-y: auto;
+}
+
+:global(.resume-source-input__header) {
   display: flex;
   min-width: 0;
   align-items: baseline;
   gap: 8px;
   margin: 0 2px 4px;
-  border-bottom: 1px solid rgb(127 127 127 / 14%);
+  border-bottom: 1px solid var(--wr-c-divider);
   padding: 5px 8px 7px;
 
   strong {
@@ -222,13 +223,13 @@ defineExpose({ load })
   }
 }
 
-.resume-source-input__empty {
+:global(.resume-source-input__empty) {
   padding: 10px;
   color: var(--wr-c-text-muted);
   font-size: 12px;
 }
 
-.resume-source-input__option {
+:global(.resume-source-input__option) {
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -236,24 +237,27 @@ defineExpose({ load })
   min-height: 44px;
   border-radius: 8px;
   padding: 4px 6px 4px 10px;
+  outline: none;
   cursor: pointer;
 
-  &.is-active {
+  &[data-highlighted] {
     background: var(--wr-c-hover);
   }
 
-  &.is-selected {
+  &.is-selected,
+  &[data-state='checked'] {
     color: var(--wr-c-link);
-    background: color-mix(in srgb, var(--wr-c-link), transparent 90%);
+    background: var(--wr-c-selected);
     box-shadow: inset 3px 0 0 var(--wr-c-link);
   }
 
-  &.is-active.is-selected {
+  &[data-highlighted].is-selected,
+  &[data-highlighted][data-state='checked'] {
     background: color-mix(in srgb, var(--wr-c-link), transparent 84%);
   }
 }
 
-.resume-source-input__option-text {
+:global(.resume-source-input__option-text) {
   display: flex;
   flex: 1;
   min-width: 0;
@@ -279,7 +283,7 @@ defineExpose({ load })
   }
 }
 
-.resume-source-input__selected {
+:global(.resume-source-input__selected) {
   display: inline-flex;
   width: 20px;
   height: 20px;

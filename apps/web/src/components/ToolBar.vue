@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { ToolbarButton, ToolbarRoot } from 'reka-ui'
 import { useResumeCommands } from '~/commands'
+import { isDark, toggleDark } from '~/composables'
 
 const app = useAppStore()
 const editor = useEditorStore()
@@ -50,6 +51,15 @@ useEventListener('afterprint', () => {
             <span i-ri-search-line aria-hidden="true" />
             <span>{{ t('toolbar.open_commands') }}</span>
             <kbd>Mod ⇧ P</kbd>
+          </ToolbarButton>
+          <ToolbarButton
+            type="button"
+            class="command-button command-button--quiet"
+            :aria-label="t('button.toggle_dark')"
+            :title="t('button.toggle_dark')"
+            @click="toggleDark()"
+          >
+            <span :class="isDark ? 'i-ri-sun-line' : 'i-ri-moon-line'" aria-hidden="true" />
           </ToolbarButton>
           <AppMoreMenu />
         </ToolbarRoot>

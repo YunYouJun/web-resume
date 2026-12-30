@@ -55,6 +55,7 @@
 }
 
 :root {
+  color-scheme: light;
   --wr-c-bg: white;
   --wr-c-bg-soft: #f9f9f9;
 
@@ -62,6 +63,9 @@
 
   --wr-c-text: #121212;
   --wr-c-link: #0064c2;
+  --wr-c-warning: #9a5204;
+  --wr-c-warning-soft: #fff4d6;
+  --wr-c-success: #15803d;
   --wr-c-brand-surface: #f4f5ef;
   --wr-c-border: black;
   --wr-btn-border-color: var(--wr-c-border);
@@ -69,19 +73,28 @@
 }
 
 .dark {
-  --wr-c-text-muted: #b0b0b0;
+  color-scheme: dark;
+  --wr-c-text-muted: #a1a7b3;
   --wr-c-danger: #fca5a5;
   --wr-c-danger-soft: #391c1c;
-  --wr-c-bg: #121212;
-  --wr-c-bg-soft: #1a1a1a;
+  --wr-c-warning: #fbbf24;
+  --wr-c-warning-soft: rgb(245 158 11 / 16%);
+  --wr-c-success: #4ade80;
+  --wr-c-bg: #111214;
+  --wr-c-bg-soft: #181a1f;
 
-  --wr-c-resume-bg: #1a1a1a;
+  --wr-c-resume-bg: #16181d;
 
   --wr-c-text: #f3f4f6;
-  --wr-c-link: dodgerblue;
-  --wr-c-brand-surface: #252624;
-  --wr-c-border: white;
+  --wr-c-link: #58a6ff;
+  --wr-c-divider: rgb(255 255 255 / 12%);
+  --wr-c-hover: rgb(255 255 255 / 7%);
+  --wr-c-pressed: rgb(255 255 255 / 12%);
+  --wr-c-brand-surface: #1e2128;
+  --wr-c-border: rgb(255 255 255 / 22%);
   --wr-btn-active-text-color: black;
+  --wr-shadow-surface: 0 10px 34px rgb(0 0 0 / 28%);
+  --wr-shadow-overlay: 0 24px 70px rgb(0 0 0 / 52%);
 }
 
 // z-index

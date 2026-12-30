@@ -185,7 +185,7 @@ useHead({
             <span>{{ t(editor.resumeJson ? 'settings.resume.current_preview' : 'settings.resume.sample_preview') }}</span>
           </div>
           <div class="settings-resume-preview__canvas" inert aria-hidden="true">
-            <ResumeAll :resume="previewResume" :template-id="app.resumeTemplateId" />
+            <ResumeAll :resume="previewResume" :template-id="app.resumeTemplateId" paper />
           </div>
           <p>{{ t('settings.resume.photo_help') }}</p>
         </div>
@@ -456,6 +456,7 @@ useHead({
 .settings-palette-dot {
   width: 12px;
   height: 12px;
+  border: 1px solid rgb(127 127 127 / 45%);
   border-radius: 50%;
 }
 

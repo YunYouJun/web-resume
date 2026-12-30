@@ -3,6 +3,7 @@ import type { ResumeCommand, ResumeCommandId } from './types'
 import type { ResumeItem } from '~/types'
 
 import * as yaml from 'js-yaml'
+import { isDark, toggleDark } from '~/composables'
 import { resumeTemplates } from '~/data/resume-catalog'
 import { resumeExamples } from '~/utils'
 import { createPortableJsonResume } from '~/utils/resume-format'
@@ -298,6 +299,17 @@ export function useResumeCommands(): ResumeCommands {
         shortcut: 'Mod+,',
         run: async () => {
           await router.push('/settings')
+        },
+      },
+      {
+        enabled: true,
+        group: 'settings',
+        icon: isDark.value ? 'i-ri-sun-line' : 'i-ri-moon-line',
+        id: 'view.toggle-dark',
+        keywords: ['dark', 'light', 'theme', 'appearance', 'mode', '深色', '暗色', '浅色', '主题'],
+        label: t('button.toggle_dark'),
+        run: () => {
+          toggleDark()
         },
       },
       {
