@@ -12,4 +12,3 @@ allowBuilds:
   '@parcel/watcher': true
   core-js-pure: false
   esbuild: true
-  vue-demi: true

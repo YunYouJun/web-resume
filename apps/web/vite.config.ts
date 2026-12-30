@@ -11,12 +11,12 @@ import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
 
 import Markdown from 'unplugin-vue-markdown/vite'
-import VueRouter from 'unplugin-vue-router/vite'
 import { defineConfig } from 'vite'
 
 import { VitePWA } from 'vite-plugin-pwa'
 import VueDevTools from 'vite-plugin-vue-devtools'
 import generateSitemap from 'vite-ssg-sitemap'
+import VueRouter from 'vue-router/vite'
 
 const markdownWrapperClasses = 'markdown-body max-w-900px m-auto text-left px-4'
 
@@ -30,20 +30,25 @@ export default defineConfig(({ isSsrBuild }) => ({
 
   build: {
     sourcemap: true,
-    rollupOptions: {
-      output: {
-        inlineDynamicImports: false,
-        // Keep shared dependencies outside Monaco so the app shell stays lazy.
-        onlyExplicitManualChunks: true,
-        manualChunks: isSsrBuild
-          ? undefined
-          : (id) => {
-              if (id.includes('vite/preload-helper'))
-                return 'preload-helper'
-              if (id.includes('/monaco-editor/'))
-                return 'monaco'
+    rolldownOptions: {
+      output: isSsrBuild
+        ? undefined
+        : {
+            // Keep shared dependencies outside Monaco so the app shell stays lazy.
+            codeSplitting: {
+              includeDependenciesRecursively: false,
+              groups: [
+                {
+                  name: 'preload-helper',
+                  test: /vite\/preload-helper/,
+                },
+                {
+                  name: 'monaco',
+                  test: /\/monaco-editor\//,
+                },
+              ],
             },
-      },
+          },
     },
   },
 
@@ -59,8 +64,9 @@ export default defineConfig(({ isSsrBuild }) => ({
       },
     }),
 
-    // https://github.com/posva/unplugin-vue-router
+    // https://router.vuejs.org/
     VueRouter({
+      caseSensitive: false,
       extensions: ['.vue', '.md'],
       dts: 'src/typed-router.d.ts',
     }),
@@ -107,8 +113,8 @@ export default defineConfig(({ isSsrBuild }) => ({
       headEnabled: true,
       markdownItSetup(md) {
         // https://prismjs.com/
-        md.use(Prism)
-        md.use(LinkAttributes, {
+        md.use(Prism as any)
+        md.use(LinkAttributes as any, {
           pattern: /^https?:\/\//,
           attrs: {
             target: '_blank',
@@ -182,7 +188,7 @@ export default defineConfig(({ isSsrBuild }) => ({
     VueI18n({
       runtimeOnly: true,
       compositionOnly: true,
-      include: [path.resolve(__dirname, 'locales/**')],
+      include: [path.resolve(import.meta.dirname, 'locales/**')],
     }),
 
     Yaml({

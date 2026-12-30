@@ -5,8 +5,69 @@
       "definitions": {
         "iso8601": {
           "type": "string",
-          "description": "Similar to the standard date type, but each section after the year is optional. e.g. 2014-06-29 or 2023-04",
-          "pattern": "^([1-2][0-9]{3}-[0-1][0-9]-[0-3][0-9]|[1-2][0-9]{3}-[0-1][0-9]|[1-2][0-9]{3})$"
+          "description": "Similar to the standard date type, but each section after the year is optional. e.g. 2014-06-29 or 2023-04. Every date is optional; omit endDate for a current position or ongoing entry (#309).",
+          "pattern": "^([1-2][0-9]{3}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])|[1-2][0-9]{3}-(0[1-9]|1[0-2])|[1-2][0-9]{3})$"
+        },
+        "custom": {
+          "type": "object",
+          "description": "Tool- or author-specific data that has no standard field yet (#316). Keys are free-form; namespace them by tool (e.g. \"myTool\": { ... }) to avoid collisions. Themes are not expected to render it, and tools should preserve it unchanged when reading and writing resumes.",
+          "additionalProperties": true
+        },
+        "location": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "address": {
+              "type": "string",
+              "description": "To add multiple address lines, use \n. For example, 1234 Glücklichkeit Straße\nHinterhaus 5. Etage li."
+            },
+            "postalCode": {
+              "type": "string",
+              "description": "e.g. 12345"
+            },
+            "city": {
+              "type": "string",
+              "description": "e.g. Teststadt"
+            },
+            "countryCode": {
+              "type": "string",
+              "description": "code as per ISO-3166-1 ALPHA-2, e.g. US, AU, IN"
+            },
+            "region": {
+              "type": "string",
+              "description": "The general region where you live. Can be a US state, or a province, for instance."
+            }
+          }
+        },
+        "skillReference": {
+          "description": "A skill used in this entry (#313): the name or id of a skill in the top-level skills list, or a skill object shaped like one, e.g. { \"name\": \"Backend\", \"keywords\": [\"Go\"] }",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "A skills[].name or skills[].id, e.g. 'TypeScript'"
+            },
+            {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "e.g. Backend"
+                },
+                "level": {
+                  "type": "string",
+                  "description": "e.g. Master"
+                },
+                "keywords": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "e.g. Go"
+                  }
+                }
+              }
+            }
+          ]
         }
       },
       "properties": {
@@ -46,31 +107,10 @@
             },
             "summary": {
               "type": "string",
-              "description": "Write a short 2-3 sentence biography about yourself"
+              "description": "Write a short 2-3 sentence biography about yourself. Inline Markdown allowed: **strong**, *emphasis*, `code` and [links](https://example.com); no headings, lists or tables (#600)"
             },
             "location": {
-              "type": "object",
-              "additionalProperties": true,
-              "properties": {
-                "address": {
-                  "type": "string",
-                  "description": "To add multiple address lines, use \n. For example, 1234 Glücklichkeit Straße\nHinterhaus 5. Etage li."
-                },
-                "postalCode": {
-                  "type": "string"
-                },
-                "city": {
-                  "type": "string"
-                },
-                "countryCode": {
-                  "type": "string",
-                  "description": "code as per ISO-3166-1 ALPHA-2, e.g. US, AU, IN"
-                },
-                "region": {
-                  "type": "string",
-                  "description": "The general region where you live. Can be a US state, or a province, for instance."
-                }
-              }
+              "$ref": "#/definitions/jsonResume/definitions/location"
             },
             "profiles": {
               "type": "array",
@@ -94,8 +134,15 @@
                   }
                 }
               }
+            },
+            "custom": {
+              "$ref": "#/definitions/jsonResume/definitions/custom"
             }
           }
+        },
+        "objective": {
+          "type": "string",
+          "description": "Forward-looking career goal, e.g. 'Seeking a senior backend role in climate tech'. Distinct from basics.summary, which describes background (#317)"
         },
         "work": {
           "type": "array",
@@ -108,8 +155,15 @@
                 "description": "e.g. Facebook"
               },
               "location": {
-                "type": "string",
-                "description": "e.g. Menlo Park, CA"
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "description": "Free text, e.g. Menlo Park, CA"
+                  },
+                  {
+                    "$ref": "#/definitions/jsonResume/definitions/location"
+                  }
+                ]
               },
               "description": {
                 "type": "string",
@@ -118,6 +172,10 @@
               "position": {
                 "type": "string",
                 "description": "e.g. Software Engineer"
+              },
+              "type": {
+                "type": "string",
+                "description": "How the role was held. Free text; recommended values: 'full-time', 'part-time', 'contract', 'freelance', 'internship', 'temporary'. Combine them as needed, e.g. 'part-time contract'. Describes past roles, not what you are looking for (#599). A career break is a work entry with type 'career-break', its dates and an optional summary, and no name (#589)"
               },
               "url": {
                 "type": "string",
@@ -132,15 +190,33 @@
               },
               "summary": {
                 "type": "string",
-                "description": "Give an overview of your responsibilities at the company"
+                "description": "Give an overview of your responsibilities at the company. Inline Markdown allowed: **strong**, *emphasis*, `code` and [links](https://example.com); no headings, lists or tables (#600)"
               },
               "highlights": {
                 "type": "array",
-                "description": "Specify multiple accomplishments",
+                "description": "Specify multiple accomplishments. Inline Markdown allowed: **strong**, *emphasis*, `code` and [links](https://example.com); no headings, lists or tables (#600)",
                 "items": {
                   "type": "string",
                   "description": "e.g. Increased profits by 20% from 2011-2012 through viral advertising"
                 }
+              },
+              "keywords": {
+                "type": "array",
+                "description": "Skills, tools or technologies used in this role (#293)",
+                "items": {
+                  "type": "string",
+                  "description": "e.g. React"
+                }
+              },
+              "skills": {
+                "type": "array",
+                "description": "Skills used in this role, naming or repeating entries of the top-level skills list, so a skill can point to where it was used (#313)",
+                "items": {
+                  "$ref": "#/definitions/jsonResume/definitions/skillReference"
+                }
+              },
+              "custom": {
+                "$ref": "#/definitions/jsonResume/definitions/custom"
               }
             }
           }
@@ -155,6 +231,17 @@
                 "type": "string",
                 "description": "e.g. Facebook"
               },
+              "location": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "description": "Free text, e.g. Berlin, DE"
+                  },
+                  {
+                    "$ref": "#/definitions/jsonResume/definitions/location"
+                  }
+                ]
+              },
               "position": {
                 "type": "string",
                 "description": "e.g. Software Engineer"
@@ -172,7 +259,7 @@
               },
               "summary": {
                 "type": "string",
-                "description": "Give an overview of your responsibilities at the company"
+                "description": "Give an overview of your responsibilities at the company. Inline Markdown allowed: **strong**, *emphasis*, `code` and [links](https://example.com); no headings, lists or tables (#600)"
               },
               "highlights": {
                 "type": "array",
@@ -181,6 +268,16 @@
                   "type": "string",
                   "description": "e.g. Increased profits by 20% from 2011-2012 through viral advertising"
                 }
+              },
+              "skills": {
+                "type": "array",
+                "description": "Skills used in this role, naming or repeating entries of the top-level skills list, so a skill can point to where it was used (#313)",
+                "items": {
+                  "$ref": "#/definitions/jsonResume/definitions/skillReference"
+                }
+              },
+              "custom": {
+                "$ref": "#/definitions/jsonResume/definitions/custom"
               }
             }
           }
@@ -194,6 +291,17 @@
               "institution": {
                 "type": "string",
                 "description": "e.g. Massachusetts Institute of Technology"
+              },
+              "location": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "description": "Free text, e.g. Cambridge, MA"
+                  },
+                  {
+                    "$ref": "#/definitions/jsonResume/definitions/location"
+                  }
+                ]
               },
               "url": {
                 "type": "string",
@@ -225,6 +333,20 @@
                   "type": "string",
                   "description": "e.g. H1302 - Introduction to American history"
                 }
+              },
+              "summary": {
+                "type": "string",
+                "description": "Thesis topic, honours, notable projects or other context (#292). Inline Markdown allowed: **strong**, *emphasis*, `code` and [links](https://example.com); no headings, lists or tables (#600)"
+              },
+              "skills": {
+                "type": "array",
+                "description": "Skills used in this course of study, naming or repeating entries of the top-level skills list, so a skill can point to where it was used (#313)",
+                "items": {
+                  "$ref": "#/definitions/jsonResume/definitions/skillReference"
+                }
+              },
+              "custom": {
+                "$ref": "#/definitions/jsonResume/definitions/custom"
               }
             }
           }
@@ -249,7 +371,10 @@
               },
               "summary": {
                 "type": "string",
-                "description": "e.g. Received for my work with Quantum Physics"
+                "description": "e.g. Received for my work with Quantum Physics. Inline Markdown allowed: **strong**, *emphasis*, `code` and [links](https://example.com); no headings, lists or tables (#600)"
+              },
+              "custom": {
+                "$ref": "#/definitions/jsonResume/definitions/custom"
               }
             }
           }
@@ -273,9 +398,23 @@
                 "description": "e.g. http://example.com",
                 "format": "uri"
               },
+              "credentialId": {
+                "type": "string",
+                "description": "Credential or licence number used to verify the certificate, e.g. a licence number or a certification ID (#590)"
+              },
               "issuer": {
                 "type": "string",
                 "description": "e.g. CNCF"
+              },
+              "expiryDate": {
+                "$ref": "#/definitions/jsonResume/definitions/iso8601"
+              },
+              "summary": {
+                "type": "string",
+                "description": "What the certificate covers (#590). Inline Markdown allowed: **strong**, *emphasis*, `code` and [links](https://example.com); no headings, lists or tables (#600)"
+              },
+              "custom": {
+                "$ref": "#/definitions/jsonResume/definitions/custom"
               }
             }
           }
@@ -291,12 +430,52 @@
                 "type": "string",
                 "description": "e.g. The World Wide Web"
               },
+              "authors": {
+                "type": "array",
+                "description": "Authors in published order, including the resume owner. e.g. ['Richard Hendriks', 'Bertram Gilfoyle']",
+                "items": {
+                  "type": "string"
+                }
+              },
               "publisher": {
                 "type": "string",
-                "description": "e.g. IEEE, Computer Magazine"
+                "description": "e.g. IEEE, Computer Magazine. For talks, the event name"
               },
               "releaseDate": {
                 "$ref": "#/definitions/jsonResume/definitions/iso8601"
+              },
+              "volume": {
+                "type": "string",
+                "description": "e.g. 12"
+              },
+              "issue": {
+                "type": "string",
+                "description": "e.g. 3"
+              },
+              "pages": {
+                "type": "string",
+                "description": "e.g. 45-67"
+              },
+              "identifiers": {
+                "type": "object",
+                "description": "Persistent identifiers keyed by scheme, e.g. doi, isbn, arxiv, pmid",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "properties": {
+                  "doi": {
+                    "type": "string",
+                    "description": "e.g. 10.1000/182"
+                  },
+                  "isbn": {
+                    "type": "string",
+                    "description": "e.g. 978-3-7502-4718-5"
+                  },
+                  "arxiv": {
+                    "type": "string",
+                    "description": "e.g. 2101.00001"
+                  }
+                }
               },
               "url": {
                 "type": "string",
@@ -305,7 +484,14 @@
               },
               "summary": {
                 "type": "string",
-                "description": "Short summary of publication. e.g. Discussion of the World Wide Web, HTTP, HTML."
+                "description": "Short summary of publication. e.g. Discussion of the World Wide Web, HTTP, HTML. Inline Markdown allowed: **strong**, *emphasis*, `code` and [links](https://example.com); no headings, lists or tables (#600)"
+              },
+              "type": {
+                "type": "string",
+                "description": "e.g. 'article', 'book', 'patent', 'thesis', 'talk' (#295)"
+              },
+              "custom": {
+                "$ref": "#/definitions/jsonResume/definitions/custom"
               }
             }
           }
@@ -321,6 +507,10 @@
                 "type": "string",
                 "description": "e.g. Web Development"
               },
+              "id": {
+                "type": "string",
+                "description": "A short, stable identifier that entries' skills lists can use instead of the name, e.g. 'typescript' (#313)"
+              },
               "level": {
                 "type": "string",
                 "description": "e.g. Master"
@@ -332,6 +522,9 @@
                   "type": "string",
                   "description": "e.g. HTML"
                 }
+              },
+              "custom": {
+                "$ref": "#/definitions/jsonResume/definitions/custom"
               }
             }
           }
@@ -350,6 +543,24 @@
               "fluency": {
                 "type": "string",
                 "description": "e.g. Fluent, Beginner"
+              },
+              "scale": {
+                "type": "object",
+                "description": "Where the language sits on a published proficiency scale, for tools; fluency stays the label people read (#315). e.g. { \"framework\": \"CEFR\", \"level\": \"C1\" }",
+                "additionalProperties": true,
+                "properties": {
+                  "framework": {
+                    "type": "string",
+                    "description": "The scale, free text: 'CEFR', 'ILR', 'ACTFL', 'JLPT', 'HSK', …"
+                  },
+                  "level": {
+                    "type": "string",
+                    "description": "The level on that scale as it writes it, e.g. 'C1', '3+', 'Advanced Mid', 'N2'"
+                  }
+                }
+              },
+              "custom": {
+                "$ref": "#/definitions/jsonResume/definitions/custom"
               }
             }
           }
@@ -370,6 +581,9 @@
                   "type": "string",
                   "description": "e.g. Friedrich Nietzsche"
                 }
+              },
+              "custom": {
+                "$ref": "#/definitions/jsonResume/definitions/custom"
               }
             }
           }
@@ -388,6 +602,24 @@
               "reference": {
                 "type": "string",
                 "description": "e.g. Joe blogs was a great employee, who turned up to work at least once a week. He exceeded my expectations when it came to doing nothing."
+              },
+              "relationship": {
+                "type": "string",
+                "description": "How the referee knows you. e.g. Manager, Peer, Client, Thesis advisor"
+              },
+              "organization": {
+                "type": "string",
+                "description": "Where you worked together. e.g. Pied Piper"
+              },
+              "date": {
+                "$ref": "#/definitions/jsonResume/definitions/iso8601"
+              },
+              "availableOnRequest": {
+                "type": "boolean",
+                "description": "Show 'available on request' rather than publishing the reference. Contact details are deliberately not part of the schema"
+              },
+              "custom": {
+                "$ref": "#/definitions/jsonResume/definitions/custom"
               }
             }
           }
@@ -403,13 +635,17 @@
                 "type": "string",
                 "description": "e.g. The World Wide Web"
               },
+              "summary": {
+                "type": "string",
+                "description": "Short summary of the project, consistent with summary in other sections (#296). e.g. Collated works of 2017. Inline Markdown allowed: **strong**, *emphasis*, `code` and [links](https://example.com); no headings, lists or tables (#600)"
+              },
               "description": {
                 "type": "string",
-                "description": "Short summary of project. e.g. Collated works of 2017."
+                "description": "Deprecated alias of summary, kept for compatibility; when both are set, summary wins (#296). e.g. Collated works of 2017. Inline Markdown allowed: **strong**, *emphasis*, `code` and [links](https://example.com); no headings, lists or tables (#600)"
               },
               "highlights": {
                 "type": "array",
-                "description": "Specify multiple features",
+                "description": "Specify multiple features. Inline Markdown allowed: **strong**, *emphasis*, `code` and [links](https://example.com); no headings, lists or tables (#600)",
                 "items": {
                   "type": "string",
                   "description": "e.g. Directs you close but not quite there"
@@ -449,6 +685,16 @@
               "type": {
                 "type": "string",
                 "description": " e.g. 'volunteering', 'presentation', 'talk', 'application', 'conference'"
+              },
+              "skills": {
+                "type": "array",
+                "description": "Skills used in this project, naming or repeating entries of the top-level skills list, so a skill can point to where it was used (#313)",
+                "items": {
+                  "$ref": "#/definitions/jsonResume/definitions/skillReference"
+                }
+              },
+              "custom": {
+                "$ref": "#/definitions/jsonResume/definitions/custom"
               }
             }
           }
@@ -470,8 +716,34 @@
             "lastModified": {
               "type": "string",
               "description": "Using ISO 8601 with YYYY-MM-DDThh:mm:ss"
+            },
+            "language": {
+              "type": "string",
+              "description": "The language this resume is written in, as a BCP 47 tag, e.g. en, pt-BR. One document per language (#288)"
+            },
+            "translations": {
+              "type": "array",
+              "description": "The same resume in other languages, one document each (#288)",
+              "items": {
+                "type": "object",
+                "additionalProperties": true,
+                "properties": {
+                  "language": {
+                    "type": "string",
+                    "description": "BCP 47 tag of that document, e.g. fr"
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "URL (as per RFC 3986) of that document",
+                    "format": "uri"
+                  }
+                }
+              }
             }
           }
+        },
+        "custom": {
+          "$ref": "#/definitions/jsonResume/definitions/custom"
         }
       },
       "title": "Resume Schema",

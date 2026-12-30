@@ -47,10 +47,10 @@
     "validate:catalog": "pnpm -C apps/web validate:catalog"
   },
   "devDependencies": {
-    "@antfu/eslint-config": "^9.5.1",
-    "eslint": "^10.9.1",
+    "@antfu/eslint-config": "^10.0.0",
+    "eslint": "^10.17.0",
     "husky": "^9.1.7",
-    "lint-staged": "^17.4.1",
+    "lint-staged": "^17.7.1",
     "typescript": "^6.0.3"
   },
   "lint-staged": {

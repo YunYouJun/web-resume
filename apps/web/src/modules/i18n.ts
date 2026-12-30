@@ -5,7 +5,7 @@ import { createI18n } from 'vue-i18n'
 // https://vitejs.dev/guide/features.html#glob-import
 const messages = Object.fromEntries(
   Object.entries(
-    import.meta.glob<{ default: any }>('../../locales/*.y(a)?ml', { eager: true }),
+    import.meta.glob<{ default: any }>(['../../locales/*.yml', '../../locales/*.yaml'], { eager: true }),
   )
     .map(([key, value]) => {
       const yaml = key.endsWith('.yaml')

@@ -11,8 +11,7 @@
     "resolveJsonModule": true,
     "types": [
       "vite/client",
-      "vite-plugin-pwa/client",
-      "unplugin-vue-router/client"
+      "vite-plugin-pwa/client"
     ],
     "strict": true,
     "strictNullChecks": true,
