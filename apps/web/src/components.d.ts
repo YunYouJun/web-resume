@@ -35,6 +35,7 @@ declare module 'vue' {
     ResumeContactPhone: typeof import('./components/resume/Contact/Phone.vue')['default']
     ResumeEducation: typeof import('./components/resume/Education.vue')['default']
     ResumeEmptyState: typeof import('./components/ResumeEmptyState.vue')['default']
+    ResumeExperienceItem: typeof import('./components/resume/ExperienceItem.vue')['default']
     ResumeFooter: typeof import('./components/resume/Footer.vue')['default']
     ResumeHeader: typeof import('./components/resume/Header.vue')['default']
     ResumeInterests: typeof import('./components/resume/Interests.vue')['default']

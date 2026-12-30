@@ -77,7 +77,7 @@ const name = computed(() => {
 
   span {
     padding-right: 8px;
-    border-right: 1px solid rgba(0, 0, 0, 0.3);
+    border-right: 1px solid var(--wr-c-divider);
 
     &:last-child {
       border-right: none;

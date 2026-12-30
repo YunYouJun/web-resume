@@ -118,3 +118,92 @@ test('previews photo shapes and resets styles with accessible mobile controls', 
   await expect(photo).toHaveCSS('border-radius', '0px')
   await expect(page.locator('vite-error-overlay')).toHaveCount(0)
 })
+
+test('renders readable headings, chips, print output and HTML export in dark mode', async ({ page, browser }) => {
+  const fixture = `basics:
+  name: 云游君
+  bio: All at sea.
+contact:
+  email:
+    href: mailto:me@yunyoujun.cn
+    icon: ri:mail-line
+    label: me@yunyoujun.cn
+  phone:
+    href: tel:16600000000
+    icon: ri:smartphone-line
+    label: '16600000000'
+  blog:
+    href: https://www.yunyoujun.cn
+    icon: ri:earth-line
+    label: https://yunyoujun.cn
+work:
+  icon: ri:profile-line
+  title: 工作经历
+  sets:
+    - name: 示例团队
+      logo: ri:code-line
+      type: 前端工程师
+      start: 2024 年 5 月
+      end: 至今
+      keywords:
+        - name: TypeScript
+          icon: simple-icons:typescript
+      highlights:
+        - 负责核心前端开发与工具链建设。
+project:
+  icon: ri:folders-line
+  title: 项目经历
+  sets:
+    - name: 支付宝 蚂蚁庄园
+      logo: ri:alipay-line
+      type: 互动项目，前端开发
+      start: 2022 年 7 月
+      end: 至今
+      url: https://sponsors.yunyoujun.cn/projects
+      keywords:
+        - name: Tiny.js/Pixi.js
+          icon: i-ri:paint-brush-line
+        - name: RPC
+          icon: 🐜
+      highlights:
+        - <b>业务支撑：</b>负责活动上线与架构升级。
+`
+  await page.route('https://resume.example/2026.yml', route => route.fulfill({
+    body: fixture,
+    contentType: 'text/yaml; charset=utf-8',
+    headers: { 'Access-Control-Allow-Origin': '*' },
+  }))
+  await page.route('https://api.github.com/**', route => route.fulfill({ json: { stargazers_count: 10 } }))
+  await page.goto('/?url=https://resume.example/2026.yml')
+  await expect(page.locator('.resume .resume__content h2').first()).toHaveCSS('color', 'rgb(0, 0, 0)')
+
+  await page.getByRole('button', { name: '切换深色模式', exact: true }).click()
+  await expect(page.locator('html')).toHaveClass(/dark/)
+  await expect(page.locator('.resume .resume__content h2').first()).toHaveCSS('color', 'rgb(243, 244, 246)')
+  await expect(page.locator('.resume-chip').first()).not.toHaveCSS('border-top-color', 'rgb(0, 0, 0)')
+  await expect(page.locator('[data-icon="ri:paint-brush-line"]')).toHaveCount(1)
+  await expect(page.locator('.resume-chip', { hasText: 'RPC' })).toContainText('🐜')
+  await expect(page.getByRole('link', { name: 'https://sponsors.yunyoujun.cn/projects' })).toBeVisible()
+  await page.screenshot({ path: '/tmp/resume-dark-mode-2026.png', fullPage: true })
+
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.locator('.resume')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  await expect(page.locator('.resume .resume__content h2').first()).toHaveCSS('color', 'rgb(0, 0, 0)')
+  await page.emulateMedia({ media: 'screen' })
+
+  await page.getByRole('menuitem', { name: '文件', exact: true }).click()
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('menuitem', { name: '导出独立 HTML', exact: true }).click()
+  const html = await readFile((await (await downloadPromise).path())!, 'utf8')
+  const exportContext = await browser.newContext({ serviceWorkers: 'block' })
+  try {
+    const exported = await exportContext.newPage()
+    await exported.route('https://dark-export.example/index.html', route => route.fulfill({ body: html, contentType: 'text/html' }))
+    await exported.goto('https://dark-export.example/index.html')
+    await expect(exported.locator('.resume')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+    await expect(exported.locator('.resume .resume__content h2').first()).toHaveCSS('color', 'rgb(0, 0, 0)')
+  }
+  finally {
+    await exportContext.close()
+  }
+})

@@ -19,6 +19,7 @@ const props
   = defineProps<{
     appearance?: ResumeAppearance
     editable?: boolean
+    paper?: boolean
     resume: ResumeInfo
     templateId?: ResumeTemplateId
   }>()
@@ -133,7 +134,7 @@ function finishDragging() {
   <div
     v-if="Object.keys(props.resume).length"
     class="resume"
-    :class="`resume--${resolvedTemplateId}`"
+    :class="[`resume--${resolvedTemplateId}`, { 'resume--paper': paper }]"
     :data-template="resolvedTemplateId"
     :data-theme="resolvedAppearance.palette"
     :data-font="resolvedAppearance.font"
@@ -252,7 +253,7 @@ function finishDragging() {
   height: 30px;
   align-items: center;
   justify-content: center;
-  color: var(--resume-theme-strong);
+  color: var(--wr-c-text);
   background: transparent;
 }
 

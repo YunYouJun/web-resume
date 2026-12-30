@@ -61,7 +61,7 @@ watch(() => [props.resume, props.url], loadPreview)
       <span i-ri-loader-4-line class="animate-spin" />
     </div>
     <div v-else class="resume-preview__document" aria-hidden="true" inert>
-      <ResumeAll :resume="previewResume" :template-id="templateId" />
+      <ResumeAll :resume="previewResume" :template-id="templateId" paper />
     </div>
   </div>
 </template>

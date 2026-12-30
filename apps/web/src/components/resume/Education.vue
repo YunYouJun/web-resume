@@ -25,8 +25,10 @@ withDefaults(defineProps<{
         </span>
         <span>
           <strong>{{ edu.school }}</strong>
-          <IconifyIcon class="position-icon" icon="ri:map-pin-line" />
-          {{ edu.city }}
+          <template v-if="edu.city">
+            <IconifyIcon class="position-icon" icon="ri:map-pin-line" />
+            {{ edu.city }}
+          </template>
         </span>
         <span class="float-right">
           {{ `${edu.start} ~ ${edu.end}` }}
@@ -44,8 +46,10 @@ withDefaults(defineProps<{
 .school-logo {
   display: inline;
   width: 22px;
+  border-radius: 3px;
   padding-bottom: 3px;
   margin-right: 5px;
+  vertical-align: middle;
 }
 
 .position-icon {
