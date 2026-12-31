@@ -602,7 +602,113 @@ export function useResumeCommands(): ResumeCommands {
         scope: 'resume',
       }))
 
-    return [...fixedCommands, ...templateCommands, ...recentResumeCommands, ...exampleCommands]
+    const isSharedPreview = route.path === '/' && route.hash.startsWith('#resume=')
+    const notifyCloudError = () => {
+      if (cloud.errorMessage) {
+        app.showToast({
+          description: cloud.errorMessage,
+          title: t('cloud.toast_action_failed'),
+        })
+      }
+    }
+
+    const cloudCommands: ResumeCommand[] = []
+    if (cloud.config.loginEnabled) {
+      cloudCommands.push({
+        enabled: true,
+        group: 'settings',
+        icon: 'i-ri-user-3-line',
+        id: 'cloud.account',
+        keywords: ['cloud', 'account', 'profile', 'drive', '账号', '云端', '云盘'],
+        label: t('command.cloud_account'),
+        run: async () => {
+          await router.push('/user')
+        },
+      })
+      if (!cloud.isAuthenticated) {
+        cloudCommands.push({
+          enabled: cloud.status !== 'loading',
+          group: 'settings',
+          icon: 'i-ri-login-box-line',
+          id: 'cloud.login',
+          keywords: ['login', 'signin', 'account', 'yunlefun', '登录', '云乐坊'],
+          label: t('cloud.login'),
+          run: async () => {
+            await cloud.login()
+            if (cloud.status === 'error')
+              notifyCloudError()
+          },
+        })
+      }
+      else {
+        cloudCommands.push({
+          enabled: true,
+          group: 'settings',
+          icon: 'i-ri-logout-box-r-line',
+          id: 'cloud.logout',
+          keywords: ['logout', 'signout', 'account', '退出', '登录'],
+          label: t('cloud.logout'),
+          run: async () => {
+            await cloud.logout().catch(() => {
+              notifyCloudError()
+            })
+          },
+        })
+      }
+    }
+    if (cloud.config.enabled) {
+      cloudCommands.push(
+        {
+          enabled: !isSharedPreview && Boolean(editor.resumeText) && cloud.status !== 'saving',
+          group: 'output',
+          icon: 'i-ri-upload-cloud-2-line',
+          id: 'cloud.save',
+          keywords: ['cloud', 'save', 'sync', 'drive', '保存', '同步', '云盘'],
+          label: t('command.cloud_save'),
+          run: async () => {
+            if (!cloud.isAuthenticated) {
+              await cloud.login()
+              if (cloud.status === 'error')
+                notifyCloudError()
+              return
+            }
+            if (cloud.activeBinding) {
+              await cloud.saveCurrentResume().catch(() => {
+                notifyCloudError()
+              })
+            }
+            else {
+              app.cloudSaveOpen = true
+            }
+          },
+        },
+        {
+          enabled: !isSharedPreview && cloud.isAuthenticated && Boolean(editor.resumeText) && cloud.status !== 'saving',
+          group: 'output',
+          icon: 'i-ri-save-3-line',
+          id: 'cloud.save-as',
+          keywords: ['cloud', 'save', 'new', 'copy', '另存', '云盘'],
+          label: t('command.cloud_save_as'),
+          run: () => {
+            app.cloudSaveOpen = true
+          },
+        },
+        {
+          enabled: cloud.isAuthenticated && Boolean(cloud.activeBinding),
+          group: 'output',
+          icon: 'i-ri-link-unlink-m',
+          id: 'cloud.detach',
+          keywords: ['cloud', 'detach', 'disconnect', 'unsync', '断开', '同步'],
+          label: t('command.cloud_detach'),
+          run: () => {
+            cloud.detachActiveDocument()
+            app.showToast({ title: t('cloud.toast_detached') })
+          },
+        },
+      )
+    }
+
+    return [...fixedCommands, ...cloudCommands, ...templateCommands, ...recentResumeCommands, ...exampleCommands]
   })
 
   function find(id: ResumeCommandId) {

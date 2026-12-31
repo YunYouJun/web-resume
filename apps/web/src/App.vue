@@ -9,10 +9,23 @@ type SupportedLocale = 'en' | 'zh-CN'
 
 const { availableLocales, locale } = useI18n()
 const cloud = useCloudStore()
+const route = useRoute()
+const router = useRouter()
 const storedLocale = useStorage<SupportedLocale>(`${namespace}:locale`, 'zh-CN')
 
 onMounted(() => {
   void cloud.bootstrap()
+})
+
+watch(() => [cloud.activeBinding?.documentId, cloud.lastSavedAt] as const, ([documentId]) => {
+  if (!documentId || !['/', '/editor'].includes(route.path))
+    return
+  if (route.query.example === undefined && route.query.url === undefined)
+    return
+  const nextQuery = { ...route.query }
+  delete nextQuery.example
+  delete nextQuery.url
+  void router.replace({ query: nextQuery })
 })
 
 watch(storedLocale, (value) => {
@@ -61,6 +74,7 @@ useHead(computed(() => ({
   <AppCommandPalette />
   <ResumeSourceDialog />
   <AiAssistantDialog />
+  <CloudSaveDialog />
   <OnboardingDialog />
   <AppToasts />
 </template>

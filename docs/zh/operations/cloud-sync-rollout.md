@@ -33,29 +33,38 @@
 | Scope | `openid profile email` |
 | 前端认证 SDK | `@yunlefun/auth`（OAuth 2.1 / OIDC + PKCE，零 CloudBase 依赖） |
 | Drive BFF 前缀 | `https://drive.yunle.fun/api/v1/web-resume` |
-| 元数据集合 | `web_resume_documents`（`ADMINONLY`） |
+| Storage 服务与目录 | `storage.yunle.fun`（`YunLeFun/api/services/storage`，PostgreSQL `file_service.resume_documents` / `file_service.resume_control`） |
+| 私有对象存储 | `yunlefun-private-1325586649`（`ap-shanghai`，由 Storage 服务内建 sweep/purge） |
 | 单份简历上限 | 2 MiB |
 | 回收站保留 | 30 天 |
 
 唯一注册的开发 Origin 是 `https://resume.yunle.localhost:3455`，回调路径为 `/auth/callback`。预览域名和镜像站必须保持云同步关闭。
 
+## 架构说明（无需新建后端服务）
+
+Web Resume 直接复用云乐坊既有基础设施：
+
+- **账号体系**：`auth.yunle.fun`（`YunLeFun/api/services/auth/src/registry.ts` 已登记 `web-resume-web` 客户端并绑定 `https://api.yunle.fun`）。
+- **存储与回收站**：`YunLeFun/api/services/storage` 已迁出 CloudBase，使用 PostgreSQL 的 `file_service.resume_documents` 与 `file_service.resume_control`（`writer` 模式）以及共享私有 COS Bucket，并自带回收站清理（`resume-sweep.ts` / `resume-purge.ts`）。
+- **Drive BFF 与只读浏览**：`YunLeFun/drive` 提供 `/api/v1/web-resume/*` Cookie + CSRF 边界以及 `WebResumeBrowser.vue` 只读列表。由于 `storage.yunle.fun` 的 `/v1/resume-documents` 不对浏览器开放 CORS 且需要服务端委托凭证，主站继续通过薄 Worker 代理（`workers/main-domain.js` + `functions/api/[[path]].js`）转发 `/api/*`。
+
 ## 部署前检查
 
-1. 在 `www.yunle.fun` 中创建 `web_resume_documents`，设置 `ADMINONLY` 权限，并创建 `cloudfunctions/user-storage-api/web-resume-resources.js` 声明的全部索引。
-2. 生成两个彼此独立、至少 32 bytes 的随机服务令牌。`WEB_RESUME_STORAGE_INTERNAL_TOKEN` 同时配置到 `user-storage-api` 与 Drive BFF；`WEB_RESUME_SWEEPER_INTERNAL_TOKEN` 同时配置到两个存储云函数。令牌不得出现在公开变量或 `VITE_` 变量中。
-3. 私有 COS Bucket 继续保持 private。CORS 只允许精确生产 Origin、`PUT` 和 `Content-Type`，不得使用通配 Origin 或携带凭据的跨域规则。
-4. 部署更新后的 `user-storage-api` 和私有 `web-resume-storage-sweeper`，验证一次存储预留、完成、删除闭环，以及 sweeper 返回的有界计数。
-5. 为 Drive 配好全部 `NUXT_WEB_RESUME_*`，但先保持 `NUXT_WEB_RESUME_ENABLED=false`。确认会话存储、限流存储、统一认证中心（`https://auth.yunle.fun`）和 CSRF secret 健康。
-6. 确认 `YunLeFun/api` 的 `services/auth/src/registry.ts` 已登记 `web-resume-web` 客户端，回调地址为 `${origin}/auth/callback` 并绑定资源 `https://api.yunle.fun`。
+1. 确认 `YunLeFun/api/services/storage` 的 PostgreSQL 表 `file_service.resume_documents` 已就绪，且 `file_service.resume_control.mode` 为 `writer`；确认内建 sweep/purge 正常运行。
+2. 确认服务间委托令牌已按环境配置：`WEB_RESUME_STORAGE_INTERNAL_TOKEN`、`WEB_RESUME_STORAGE_WRITER_TOKEN`、`WEB_RESUME_DIRECTORY_TOKEN`（至少 32 bytes，彼此独立）。令牌不得出现在公开变量或 `VITE_` 变量中。
+3. 私有 COS Bucket `yunlefun-private-1325586649`（`ap-shanghai`）保持 private。CORS 只允许精确生产 Origin（`https://resume.yunle.fun`）、`PUT` 和 `Content-Type`，不得使用通配 Origin 或携带凭据的跨域规则。
+4. 为 Drive 配好全部 `NUXT_WEB_RESUME_*`（`NUXT_WEB_RESUME_DOCUMENTS_URL`、`NUXT_WEB_RESUME_STORAGE_URL` 及对应 secret token），先保持 `NUXT_WEB_RESUME_ENABLED=false`。确认会话存储、统一认证中心（`https://auth.yunle.fun`）和 CSRF secret 健康。
+5. 确认 `YunLeFun/api` 的 `services/auth/src/registry.ts` 已登记 `web-resume-web` 客户端，回调地址为 `${origin}/auth/callback` 并绑定资源 `https://api.yunle.fun`。
+6. 确认主域 Cloudflare Worker `workers/wrangler.toml` 的静态资源回源地址为 `https://web-resume.yunyoujun.cn`，且 `https://drive.yunle.fun/api/v1/web-resume/*` 已启用 SSL `strict` Page Rule。
 
 ## 开启顺序
 
 1. 在 Drive 开启 `NUXT_WEB_RESUME_ENABLED=true`。前端尚未开启时，先确认匿名请求返回 `401`、非允许 Origin 返回 `403`，并用获准测试账号验证 Drive 只读入口。
 2. 使用真实测试账号完成 OIDC 登录、首次保存、自动保存、下载、冲突副本、回收站、恢复、退出和第二设备会话。核对原始 YAML 校验和及共享配额变化。
-3. 使用 `apps/web/.env.example` 中的生产配置，并设置 `VITE_YLF_CLOUD_ENABLED=true` 构建 Web Resume；同一发布中开启 Cloudflare Pages 运行时开关 `YLF_CLOUD_API_ENABLED=true`。
+3. 使用 `edgeone.json` / `apps/web/.env.example` 中的生产配置，并设置 `VITE_YLF_CLOUD_ENABLED=true` 构建 Web Resume；同一发布中开启 Cloudflare Worker 运行时开关 `YLF_CLOUD_API_ENABLED="true"`（位于 `workers/wrangler.toml`）。
 4. 在桌面端和移动端完成浏览器冒烟。桌面端应同时显示右上角账号入口和“我的”，移动端只显示底部“我的”。
 5. 观察会话交换、存储 reserve/finalize 失败、冲突副本率、配额变化和回收站清理错误，再逐步扩大流量。
 
 ## 回滚
 
-先关闭 `YLF_CLOUD_API_ENABLED`，切断同源代理，再关闭 `NUXT_WEB_RESUME_ENABLED`。随后可以用 `VITE_YLF_CLOUD_ENABLED=false` 重新构建前端以隐藏界面。保留 OAuth 客户端登记、元数据集合、私有对象和清理任务，确保已有用户数据仍可恢复；回滚不得删除云端简历。
+先关闭 `YLF_CLOUD_API_ENABLED`，切断同源代理，再关闭 `NUXT_WEB_RESUME_ENABLED`。随后可以用 `VITE_YLF_CLOUD_ENABLED=false` 重新构建前端以隐藏界面。保留 OAuth 客户端登记、`file_service.resume_documents` 表、私有 COS 对象和清理任务，确保已有用户数据仍可恢复；回滚不得删除云端简历。

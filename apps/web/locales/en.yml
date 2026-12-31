@@ -67,6 +67,8 @@ navigation:
   settings: Settings
 
 cloud:
+  active_badge: Syncing
+  active_summary: Syncing to Drive
   sync_unavailable: Account connected. Cloud resumes are not available yet. You can still edit, import, and export locally.
   account: YunLeFun account
   account_button: Account
@@ -79,11 +81,37 @@ cloud:
   cancel: Cancel
   clear_confirm: Clear resumes, profile details, and interface settings from this device? Cloud resumes will not be deleted.
   clear_device: Clear device data
+  conflict_banner: 'Another device updated this resume, so your edits were saved as a conflict copy “{name}” without overwriting the newer version.'
   connected: YunLeFun account connected
   connecting: Connecting…
   confirm_clear: Clear now
+  detach: Stop syncing
+  dismiss: Dismiss
   drive_badge: YunLeFun Drive
+  editor_conflict: Conflict copy
+  editor_login: Sign in
+  editor_manage: Manage cloud resumes
+  editor_save_as_new: Save as new cloud file
+  editor_save_now: Sync now
+  editor_save_to_drive: Save to Drive
+  editor_saving: Syncing…
+  editor_sync_error: Sync failed
+  editor_synced: Synced
+  editor_unsaved: Unsaved
   email: Email
+  error_csrf_unavailable: Cloud session protection is unavailable. Refresh and try again.
+  error_empty_content: Resume content is empty.
+  error_host_auth_failed: YunLeFun host authorization did not complete.
+  error_login_config_changed: YunLeFun login configuration changed. Please sign in again.
+  error_name_required: Please enter a name for this resume.
+  error_phone_required: A verified YunLeFun phone number is required.
+  error_request_failed: 'Cloud request failed (HTTP {status}).'
+  error_session_exchange_failed: Could not complete the cloud sign-in session. Please try again.
+  error_session_restore_failed: Unable to restore your cloud session.
+  error_sign_in_required: Sign in before saving to YunLeFun Drive.
+  error_too_large: Cloud resumes cannot exceed 2 MiB.
+  error_upload_failed: 'Cloud upload failed (HTTP {status}).'
+  error_upload_invalid: Cloud upload capability is invalid.
   first_save: Save the current resume as a new cloud file
   invalid_draft: Draft needs fixes
   kicker: Account & profile
@@ -100,6 +128,8 @@ cloud:
   name: Name
   name_placeholder: e.g. Frontend engineer resume
   no_resumes: No cloud resumes yet. Name the current content to make its first save.
+  open_drive: Open Drive
+  open_editor: Edit
   override_off: Override off
   override_on: Overriding resume
   page_description: Your account and resume contact details are separate. Signing in does not upload local resumes or replace your name, phone, or email.
@@ -107,13 +137,30 @@ cloud:
   phone: Phone
   purge_after: Permanently removed after {date}
   refresh: Refresh
+  rename_confirm: Save name
+  rename_document: Rename “{name}”
+  rename_label: New cloud resume name
   restore: Restore
   resumes: Web Resume
+  save_dialog_description: Name the current resume and save it to your YunLeFun Drive space.
+  save_dialog_invalid_note: This YAML currently has validation errors; it will still be saved as a draft needing fixes.
+  save_dialog_title: Save to YunLeFun Drive
   save_new: Create and save
   saved_at: Synced at {date}
   saving: Saving to Drive…
   storage: Drive usage
+  synced: Up to date
+  toast_action_failed: Cloud action failed
+  toast_conflict_saved: Conflict copy saved
+  toast_detached: Detached from cloud sync; local edits kept
+  toast_loaded: Loaded from YunLeFun Drive
+  toast_logged_out: Signed out of YunLeFun
+  toast_renamed: Cloud resume renamed
+  toast_restored: Restored from Trash
+  toast_saved: Saved to YunLeFun Drive
+  toast_trashed: Moved to Trash
   trash: Trash ({count})
+  unsaved_changes: Unsaved changes
   valid: Valid
 
 toolbar:
@@ -128,6 +175,10 @@ toolbar:
 command:
   ai_apply: Apply AI output
   ai_health: Resume health check
+  cloud_account: Account and cloud resumes
+  cloud_detach: Detach current cloud sync
+  cloud_save: Save to YunLeFun Drive
+  cloud_save_as: Save as new cloud resume
   copy_share_link: Copy share link
   convert_before_portable: Convert this legacy resume first
   editor_only: Open the editor first

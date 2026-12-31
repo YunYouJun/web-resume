@@ -37,40 +37,94 @@ interface BeginSaveResponse {
 const WEB_RESUME_UPLOAD_HOST = 'yunlefun-private-1325586649.cos.ap-shanghai.myqcloud.com'
 
 export const useCloudStore = defineStore('cloud', () => {
+  const { t } = useI18n()
   const app = useAppStore()
   const editor = useEditorStore()
   const config = getWebResumeCloudConfig()
 
   const session = ref<CloudSession>()
   const accountProfile = useStorage<ReturnType<typeof cloudAccountProfile>>(`${namespace}:account-profile`, null, undefined, { serializer: StorageSerializers.object })
+  let sessionGeneration = 0
 
   function setSession(nextSession: CloudSession | undefined) {
+    const prevId = session.value?.id
+    const prevUid = session.value?.user.uid
     session.value = restoreCloudAccountProfile(nextSession, accountProfile.value)
     accountProfile.value = cloudAccountProfile(session.value)
+    if (session.value?.id !== prevId || session.value?.user.uid !== prevUid)
+      sessionGeneration += 1
   }
   const documents = ref<CloudResumeDocument[]>([])
   const trashedDocuments = ref<CloudResumeDocument[]>([])
   const quota = ref<CloudStorageQuota>()
   const status = ref<CloudSyncStatus>(config.loginEnabled ? 'loading' : 'disabled')
   const errorMessage = ref('')
+  const syncError = ref('')
   const lastSavedAt = ref<number>()
   const conflictCreated = ref(false)
+  const conflictDocumentName = ref('')
   const activeBinding = skipHydrate(useStorage<CloudResumeBinding | null>(`${namespace}:cloud-resume`, null))
 
   let csrfToken = ''
   let initialized = false
-  let savePromise: Promise<void> | undefined
+  let savePromise: Promise<CloudResumeDocument | undefined> | undefined
+  let activeRenamePromise: Promise<void> | undefined
   let saveAgain = false
-  let lastSyncedText = ''
+  const lastSyncedText = ref(activeBinding.value ? editor.loadedResumeText : '')
   let bindingGeneration = 0
   let openRequestGeneration = 0
+  let pendingOpenDocumentId: string | null = null
+  let lastConflictAt = 0
 
-  function detachActiveDocument() {
+  function clearError() {
+    errorMessage.value = ''
+    syncError.value = ''
+  }
+
+  function dismissConflict() {
+    conflictCreated.value = false
+    conflictDocumentName.value = ''
+    lastConflictAt = 0
+  }
+
+  function formatCloudError(error: unknown): string {
+    const message = errorText(error)
+    if (message === 'Cloud upload capability is invalid' || message === 'Cloud upload requested an unsupported header')
+      return t('cloud.error_upload_invalid')
+    const uploadMatch = message.match(/^Cloud upload failed \((\d+)\)$/)
+    if (uploadMatch)
+      return t('cloud.error_upload_failed', { status: uploadMatch[1] })
+    if (message === 'A verified YunLeFun phone number is required')
+      return t('cloud.error_phone_required')
+    if (message === 'YunLeFun host authorization did not complete')
+      return t('cloud.error_host_auth_failed')
+    if (message === 'Unable to restore cloud session')
+      return t('cloud.error_session_restore_failed')
+    if (message === 'Web Resume session exchange failed' || message === 'Web Resume session exchange returned invalid data')
+      return t('cloud.error_session_exchange_failed')
+    if (message === 'YunLeFun login configuration changed; please sign in again')
+      return t('cloud.error_login_config_changed')
+    return message
+  }
+
+  function clearActiveBinding(options: { cancelPendingOpen?: boolean } = {}) {
     bindingGeneration += 1
-    openRequestGeneration += 1
+    if (options.cancelPendingOpen) {
+      openRequestGeneration += 1
+      pendingOpenDocumentId = null
+    }
     activeBinding.value = null
     saveAgain = false
-    lastSyncedText = ''
+    lastSyncedText.value = ''
+    conflictCreated.value = false
+    conflictDocumentName.value = ''
+    lastConflictAt = 0
+    lastSavedAt.value = undefined
+    syncError.value = ''
+  }
+
+  function detachActiveDocument() {
+    clearActiveBinding({ cancelPendingOpen: true })
   }
 
   function getBindingSnapshot(): CloudResumeBinding | null {
@@ -80,24 +134,31 @@ export const useCloudStore = defineStore('cloud', () => {
   function restoreBinding(binding: CloudResumeBinding | null, syncedText?: string) {
     bindingGeneration += 1
     openRequestGeneration += 1
+    pendingOpenDocumentId = null
     saveAgain = false
+    conflictCreated.value = false
+    conflictDocumentName.value = ''
+    lastConflictAt = 0
+    lastSavedAt.value = undefined
+    syncError.value = ''
     if (binding && session.value) {
       activeBinding.value = { ...binding }
-      lastSyncedText = syncedText ?? ''
+      lastSyncedText.value = syncedText ?? ''
     }
     else {
       activeBinding.value = null
-      lastSyncedText = ''
+      lastSyncedText.value = ''
     }
   }
 
   const isAuthenticated = computed(() => Boolean(session.value))
   const activeDocument = computed(() => documents.value.find(document => document._id === activeBinding.value?.documentId))
+  const hasUnsavedChanges = computed(() => Boolean(config.enabled && session.value && activeBinding.value && editor.resumeText !== lastSyncedText.value))
 
   watchDebounced(
     () => editor.resumeText,
     () => {
-      if (!config.enabled || !session.value || !activeBinding.value || editor.resumeText === lastSyncedText)
+      if (!config.enabled || !session.value || !activeBinding.value || editor.resumeText === lastSyncedText.value)
         return
       void saveCurrentResume().catch(() => undefined)
     },
@@ -125,7 +186,7 @@ export const useCloudStore = defineStore('cloud', () => {
     }
     catch (error) {
       status.value = 'error'
-      errorMessage.value = errorText(error)
+      errorMessage.value = formatCloudError(error)
     }
   }
 
@@ -159,7 +220,7 @@ export const useCloudStore = defineStore('cloud', () => {
     }
     catch (error) {
       status.value = 'error'
-      errorMessage.value = errorText(error)
+      errorMessage.value = formatCloudError(error)
     }
   }
 
@@ -199,7 +260,7 @@ export const useCloudStore = defineStore('cloud', () => {
     catch (error) {
       initialized = true
       status.value = 'error'
-      errorMessage.value = errorText(error)
+      errorMessage.value = formatCloudError(error)
       return { ok: false, returnTo: '/user' }
     }
   }
@@ -219,10 +280,11 @@ export const useCloudStore = defineStore('cloud', () => {
       quota.value = undefined
       csrfToken = ''
       status.value = 'anonymous'
+      app.showToast({ title: t('cloud.toast_logged_out') })
     }
     catch (error) {
       status.value = 'error'
-      errorMessage.value = errorText(error)
+      errorMessage.value = formatCloudError(error)
       throw error
     }
   }
@@ -230,21 +292,28 @@ export const useCloudStore = defineStore('cloud', () => {
   async function loadDocuments() {
     if (!session.value)
       return
+    const startSessionGen = sessionGeneration
     errorMessage.value = ''
     try {
       const [active, trash] = await Promise.all([
         cloudRequest<DocumentsResponse>('/documents'),
         cloudRequest<DocumentsResponse>('/documents?state=trashed'),
       ])
+      if (startSessionGen !== sessionGeneration || !session.value)
+        return
       documents.value = active.documents
       trashedDocuments.value = trash.documents
       quota.value = active.quota
       if (activeBinding.value && !documents.value.some(document => document._id === activeBinding.value?.documentId))
-        activeBinding.value = null
+        clearActiveBinding({ cancelPendingOpen: pendingOpenDocumentId === activeBinding.value.documentId })
+      if (status.value === 'error')
+        status.value = 'ready'
     }
     catch (error) {
-      status.value = 'error'
-      errorMessage.value = errorText(error)
+      if (startSessionGen === sessionGeneration && session.value) {
+        status.value = 'error'
+        errorMessage.value = formatCloudError(error)
+      }
       throw error
     }
   }
@@ -252,12 +321,20 @@ export const useCloudStore = defineStore('cloud', () => {
   async function openDocument(documentId: string) {
     errorMessage.value = ''
     const openGen = ++openRequestGeneration
+    const startSessionGen = sessionGeneration
+    pendingOpenDocumentId = documentId
     try {
       const payload = await cloudRequest<{ document: CloudResumeDocument, text: string }>(`/documents/${encodeURIComponent(documentId)}`)
-      if (openGen !== openRequestGeneration)
+      if (openGen !== openRequestGeneration || startSessionGen !== sessionGeneration || !session.value)
         return
       bindingGeneration += 1
       saveAgain = false
+      conflictCreated.value = false
+      conflictDocumentName.value = ''
+      lastConflictAt = 0
+      lastSavedAt.value = undefined
+      syncError.value = ''
+      status.value = 'ready'
       app.restoreSnapshot = undefined
       editor.cancelPendingLoads()
       activeBinding.value = {
@@ -265,66 +342,137 @@ export const useCloudStore = defineStore('cloud', () => {
         name: payload.document.name,
         version: payload.document.version,
       }
-      lastSyncedText = payload.text
+      lastSyncedText.value = payload.text
       editor.setResumeText(payload.text)
       editor.setResumeBaseline(payload.text)
       editor.codeEditor?.setValue(payload.text)
       app.curResume = { id: payload.document._id, title: payload.document.name, url: '' }
-      app.showToast({ title: payload.document.name, description: 'Cloud resume loaded' })
+      app.showToast({ title: payload.document.name, description: t('cloud.toast_loaded') })
     }
     catch (error) {
-      if (openGen !== openRequestGeneration)
+      if (openGen !== openRequestGeneration || startSessionGen !== sessionGeneration || !session.value)
         return
       status.value = 'error'
-      errorMessage.value = errorText(error)
+      errorMessage.value = formatCloudError(error)
       throw error
+    }
+    finally {
+      if (openGen === openRequestGeneration)
+        pendingOpenDocumentId = null
     }
   }
 
-  async function createDocument(name: string) {
-    if (!session.value)
-      throw new Error('Sign in before saving to YunLeFun Drive')
+  async function createDocument(name: string): Promise<CloudResumeDocument | undefined> {
+    if (!session.value) {
+      const message = t('cloud.error_sign_in_required')
+      status.value = 'error'
+      errorMessage.value = message
+      throw new Error(message)
+    }
+    if (!editor.resumeText) {
+      const message = t('cloud.error_empty_content')
+      status.value = 'error'
+      errorMessage.value = message
+      throw new Error(message)
+    }
+    const trimmed = name.trim()
+    if (!trimmed) {
+      const message = t('cloud.error_name_required')
+      status.value = 'error'
+      errorMessage.value = message
+      throw new Error(message)
+    }
+    const generation = bindingGeneration
+    const startSessionGen = sessionGeneration
     if (savePromise)
       await savePromise.catch(() => undefined)
-    activeBinding.value = null
-    await saveCurrentResume(name)
+    if (activeRenamePromise)
+      await activeRenamePromise.catch(() => undefined)
+    if (generation !== bindingGeneration || startSessionGen !== sessionGeneration || !session.value)
+      return undefined
+    return await saveCurrentResume(trimmed, { createNew: true })
   }
 
-  async function saveCurrentResume(firstSaveName?: string) {
+  async function saveCurrentResume(
+    firstSaveName?: string,
+    options: { createNew?: boolean } = {},
+  ): Promise<CloudResumeDocument | undefined> {
     if (!session.value)
-      return
-    if (!firstSaveName && !activeBinding.value)
-      return
+      return undefined
+    if (!options.createNew && !firstSaveName && !activeBinding.value)
+      return undefined
     if (savePromise) {
       saveAgain = true
       return savePromise
     }
-    const generation = bindingGeneration
-    savePromise = performSave(firstSaveName, generation)
+    const initialGeneration = bindingGeneration
+    const startSessionGen = sessionGeneration
+    let runGeneration = initialGeneration
+    let savedOk = false
+    const current = (async () => {
+      if (activeRenamePromise)
+        await activeRenamePromise.catch(() => undefined)
+      if (startSessionGen !== sessionGeneration || !session.value)
+        return undefined
+      if (!options.createNew && !firstSaveName) {
+        if (initialGeneration !== bindingGeneration || !activeBinding.value || editor.resumeText === lastSyncedText.value)
+          return undefined
+      }
+      runGeneration = bindingGeneration
+      const completed = await performSave({
+        createNew: options.createNew,
+        firstSaveName,
+        generation: runGeneration,
+        sessionGen: startSessionGen,
+      })
+      savedOk = true
+      return completed
+    })()
       .finally(async () => {
         savePromise = undefined
         const shouldSaveAgain = saveAgain
         saveAgain = false
-        if (shouldSaveAgain && activeBinding.value && editor.resumeText !== lastSyncedText)
-          await saveCurrentResume()
+        // Preserve queued saves for a newer document even if the previous document's upload failed.
+        if ((savedOk || runGeneration !== bindingGeneration) && shouldSaveAgain && session.value && activeBinding.value && editor.resumeText !== lastSyncedText.value)
+          await saveCurrentResume().catch(() => undefined)
       })
-    return savePromise
+    savePromise = current
+    return current
   }
 
-  async function performSave(firstSaveName?: string, generation = bindingGeneration) {
+  async function performSave(options: {
+    createNew?: boolean
+    firstSaveName?: string
+    generation?: number
+    sessionGen?: number
+  } = {}): Promise<CloudResumeDocument> {
+    const createNew = Boolean(options.createNew)
+    const generation = options.generation ?? bindingGeneration
+    const startSessionGen = options.sessionGen ?? sessionGeneration
     const currentText = editor.resumeText
-    if (!currentText)
-      throw new Error('Resume content is empty')
-    const binding = activeBinding.value
-    const name = firstSaveName?.trim() || binding?.name
-    if (!name)
-      throw new Error('Name this resume before its first cloud save')
+    if (!currentText) {
+      const message = t('cloud.error_empty_content')
+      status.value = 'error'
+      errorMessage.value = message
+      syncError.value = message
+      throw new Error(message)
+    }
+    const binding = createNew ? null : activeBinding.value
+    const name = options.firstSaveName?.trim() || binding?.name
+    if (!name) {
+      const message = t('cloud.error_name_required')
+      status.value = 'error'
+      errorMessage.value = message
+      syncError.value = message
+      throw new Error(message)
+    }
     status.value = 'saving'
     errorMessage.value = ''
+    syncError.value = ''
     try {
       const bytes = new TextEncoder().encode(currentText)
       if (bytes.byteLength > 2 * 1024 * 1024)
-        throw new Error('Cloud resumes cannot exceed 2 MiB')
+        throw new Error(t('cloud.error_too_large'))
       const checksum = await sha256Hex(bytes)
       const begin = await cloudRequest<BeginSaveResponse>('/documents/save', {
         body: JSON.stringify({
@@ -342,68 +490,157 @@ export const useCloudStore = defineStore('cloud', () => {
       const completed = await cloudRequest<CloudResumeDocument>(`/uploads/${encodeURIComponent(begin.reservationId)}/complete`, {
         method: 'POST',
       }, true)
+      if (startSessionGen !== sessionGeneration || !session.value)
+        return completed
+      syncError.value = ''
+      let shouldToast = true
       if (generation === bindingGeneration) {
+        const previousDocumentId = activeBinding.value?.documentId
         activeBinding.value = {
           documentId: completed._id,
           name: completed.name,
           version: completed.version,
         }
-        conflictCreated.value = begin.conflictCreated
-        lastSyncedText = currentText
+        if (begin.conflictCreated) {
+          conflictCreated.value = true
+          conflictDocumentName.value = completed.name
+          lastConflictAt = Date.now()
+        }
+        else if (createNew || (previousDocumentId && previousDocumentId !== completed._id)) {
+          conflictCreated.value = false
+          conflictDocumentName.value = ''
+          lastConflictAt = 0
+        }
+        else if (conflictCreated.value && previousDocumentId === completed._id && Date.now() - lastConflictAt < 6000) {
+          shouldToast = false
+        }
+        lastSyncedText.value = currentText
+        editor.setResumeBaseline(currentText)
+        app.curResume = { id: completed._id, title: completed.name, url: '' }
         lastSavedAt.value = Date.now()
       }
-      await loadDocuments()
-      status.value = 'ready'
-      app.showToast({
-        title: begin.conflictCreated ? 'Conflict copy saved' : 'Saved to YunLeFun Drive',
-        description: completed.name,
-      })
+      documents.value = [completed, ...documents.value.filter(doc => doc._id !== completed._id)]
+      if (begin.conflictCreated) {
+        app.showToast({
+          title: t('cloud.toast_conflict_saved'),
+          description: completed.name,
+        })
+      }
+      else if (shouldToast) {
+        app.showToast({
+          title: t('cloud.toast_saved'),
+          description: completed.name,
+        })
+      }
+      try {
+        await loadDocuments()
+        if (startSessionGen === sessionGeneration && session.value)
+          status.value = 'ready'
+      }
+      catch (refreshError) {
+        if (startSessionGen === sessionGeneration && session.value) {
+          status.value = 'error'
+          errorMessage.value = formatCloudError(refreshError)
+        }
+      }
+      return completed
     }
     catch (error) {
-      status.value = 'error'
-      errorMessage.value = errorText(error)
+      if (startSessionGen === sessionGeneration && session.value && generation === bindingGeneration) {
+        const formatted = formatCloudError(error)
+        status.value = 'error'
+        errorMessage.value = formatted
+        syncError.value = formatted
+      }
       throw error
     }
   }
 
   async function renameDocument(documentId: string, name: string) {
     await mutateDocument(async () => {
-      const updated = await cloudRequest<CloudResumeDocument>(`/documents/${encodeURIComponent(documentId)}`, {
-        body: JSON.stringify({ name }),
-        headers: { 'content-type': 'application/json' },
-        method: 'PATCH',
-      }, true)
-      if (activeBinding.value?.documentId === documentId)
-        activeBinding.value = { documentId, name: updated.name, version: updated.version }
+      const trimmed = name.trim()
+      if (!trimmed)
+        throw new Error(t('cloud.error_name_required'))
+      let pendingSave = savePromise
+      while (activeBinding.value?.documentId === documentId && pendingSave) {
+        await pendingSave.catch(() => undefined)
+        pendingSave = savePromise
+      }
+      const startSessionGen = sessionGeneration
+      const isActive = activeBinding.value?.documentId === documentId
+      let updated!: CloudResumeDocument
+      const renameTask = (async () => {
+        updated = await cloudRequest<CloudResumeDocument>(`/documents/${encodeURIComponent(documentId)}`, {
+          body: JSON.stringify({ name: trimmed }),
+          headers: { 'content-type': 'application/json' },
+          method: 'PATCH',
+        }, true)
+        if (startSessionGen !== sessionGeneration || !session.value)
+          return
+        if (activeBinding.value?.documentId === documentId) {
+          const expectedNextVersion = activeBinding.value.version + 1
+          activeBinding.value = {
+            documentId,
+            name: updated.name,
+            version: updated.version === expectedNextVersion ? updated.version : activeBinding.value.version,
+          }
+        }
+        if (app.curResume.id === documentId)
+          app.curResume = { ...app.curResume, title: updated.name }
+      })()
+      if (isActive) {
+        activeRenamePromise = renameTask.finally(() => {
+          if (activeRenamePromise === renameTask)
+            activeRenamePromise = undefined
+        })
+      }
+      await renameTask
+      if (startSessionGen !== sessionGeneration || !session.value)
+        return
       await loadDocuments()
+      app.showToast({ title: t('cloud.toast_renamed'), description: updated.name })
     })
   }
 
   async function trashDocument(documentId: string) {
     await mutateDocument(async () => {
+      const targetName = documents.value.find(doc => doc._id === documentId)?.name
       await cloudRequest(`/documents/${encodeURIComponent(documentId)}`, { method: 'DELETE' }, true)
       if (activeBinding.value?.documentId === documentId)
-        activeBinding.value = null
+        clearActiveBinding({ cancelPendingOpen: pendingOpenDocumentId === documentId })
       await loadDocuments()
+      app.showToast({
+        title: t('cloud.toast_trashed'),
+        ...(targetName ? { description: targetName } : {}),
+      })
     })
   }
 
   async function restoreDocument(documentId: string) {
     await mutateDocument(async () => {
+      const targetName = trashedDocuments.value.find(doc => doc._id === documentId)?.name
       await cloudRequest(`/documents/${encodeURIComponent(documentId)}/restore`, { method: 'POST' }, true)
       await loadDocuments()
+      app.showToast({
+        title: t('cloud.toast_restored'),
+        ...(targetName ? { description: targetName } : {}),
+      })
     })
   }
 
   async function mutateDocument(action: () => Promise<void>) {
+    const startSessionGen = sessionGeneration
     errorMessage.value = ''
     try {
       await action()
-      status.value = 'ready'
+      if (startSessionGen === sessionGeneration && session.value)
+        status.value = 'ready'
     }
     catch (error) {
-      status.value = 'error'
-      errorMessage.value = errorText(error)
+      if (startSessionGen === sessionGeneration && session.value) {
+        status.value = 'error'
+        errorMessage.value = formatCloudError(error)
+      }
       throw error
     }
   }
@@ -422,7 +659,7 @@ export const useCloudStore = defineStore('cloud', () => {
   async function refreshCsrf() {
     const payload = await cloudRequest<{ csrfToken: string }>('/session/csrf')
     if (!payload.csrfToken)
-      throw new Error('Cloud session protection is unavailable')
+      throw new Error(t('cloud.error_csrf_unavailable'))
     csrfToken = payload.csrfToken
   }
 
@@ -446,7 +683,7 @@ export const useCloudStore = defineStore('cloud', () => {
     }
     const payload: unknown = response.status === 204 ? null : await response.json().catch(() => null)
     if (!response.ok)
-      throw new Error(readApiMessage(payload) || `Cloud request failed (${response.status})`)
+      throw new Error(readApiMessage(payload) || t('cloud.error_request_failed', { status: response.status }))
     return payload as T
   }
 
@@ -455,14 +692,18 @@ export const useCloudStore = defineStore('cloud', () => {
     activeDocument,
     bootstrap,
     clearDeviceData,
+    clearError,
     completeLoginCallback,
     config,
     conflictCreated,
+    conflictDocumentName,
     createDocument,
     detachActiveDocument,
+    dismissConflict,
     documents,
     errorMessage,
     getBindingSnapshot,
+    hasUnsavedChanges,
     isAuthenticated,
     lastSavedAt,
     loadDocuments,
@@ -476,6 +717,7 @@ export const useCloudStore = defineStore('cloud', () => {
     saveCurrentResume,
     session,
     status,
+    syncError,
     trashDocument,
     trashedDocuments,
   }

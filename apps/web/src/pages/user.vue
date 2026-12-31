@@ -1,16 +1,67 @@
 <script lang="ts" setup>
+import type { ComponentPublicInstance } from 'vue'
 import { useCloudStore } from '~/stores/cloud'
 
+const app = useAppStore()
 const cloud = useCloudStore()
+const editor = useEditorStore()
 const user = useUserStore()
 const { locale, t } = useI18n()
 
 const confirmClear = ref(false)
 const newResumeName = ref('')
+const renamingId = ref<string | null>(null)
+const renameDraft = ref('')
+const renameInput = ref<HTMLInputElement | null>(null)
+const isRenaming = ref(false)
 
 useHead(computed(() => ({
   title: `${t('page_title.user')} · Web Resume`,
 })))
+
+watch(() => cloud.documents, (docs) => {
+  if (renamingId.value && !docs.some(doc => doc._id === renamingId.value)) {
+    renamingId.value = null
+    renameDraft.value = ''
+  }
+})
+
+function setRenameInput(el: Element | ComponentPublicInstance | null) {
+  renameInput.value = el instanceof HTMLInputElement ? el : null
+}
+
+async function startRename(documentId: string, currentName: string) {
+  renamingId.value = documentId
+  renameDraft.value = currentName
+  await nextTick()
+  renameInput.value?.focus()
+  renameInput.value?.select()
+}
+
+function cancelRename() {
+  renamingId.value = null
+  renameDraft.value = ''
+}
+
+async function submitRename(documentId: string, currentName: string) {
+  const nextName = renameDraft.value.trim()
+  if (!nextName || nextName === currentName || isRenaming.value || cloud.status === 'saving')
+    return
+  isRenaming.value = true
+  try {
+    await cloud.renameDocument(documentId, nextName).catch(() => undefined)
+    if (cloud.status !== 'error' && renamingId.value === documentId && renameDraft.value.trim() === nextName)
+      cancelRename()
+  }
+  finally {
+    isRenaming.value = false
+  }
+}
+
+function detachActive() {
+  cloud.detachActiveDocument()
+  app.showToast({ title: t('cloud.toast_detached') })
+}
 
 function formatBytes(value = 0) {
   if (value < 1024)
@@ -32,8 +83,8 @@ function formatDate(value?: number | null) {
 async function saveAsNew() {
   if (!newResumeName.value.trim())
     return
-  await cloud.createDocument(newResumeName.value).catch(() => undefined)
-  if (cloud.status !== 'error')
+  const created = await cloud.createDocument(newResumeName.value).catch(() => undefined)
+  if (created)
     newResumeName.value = ''
 }
 
@@ -105,24 +156,122 @@ async function runCloudAction(action: () => Promise<unknown>) {
               <small>{{ t('cloud.autosave_help') }}</small>
             </form>
 
+            <div v-if="cloud.conflictCreated" class="cloud-conflict" role="status">
+              <span i-ri-error-warning-line aria-hidden="true" />
+              <p>{{ t('cloud.conflict_banner', { name: cloud.conflictDocumentName || cloud.activeBinding?.name || '' }) }}</p>
+              <button type="button" class="command-button command-button--quiet" @click="cloud.dismissConflict()">
+                {{ t('cloud.dismiss') }}
+              </button>
+            </div>
+
+            <div v-if="cloud.activeBinding" class="cloud-active-bar">
+              <div class="cloud-active-bar__meta">
+                <span>{{ t('cloud.active_summary') }}</span>
+                <strong>{{ cloud.activeBinding.name }} · v{{ cloud.activeBinding.version }}</strong>
+                <small>
+                  <template v-if="cloud.status === 'saving'">{{ t('cloud.saving') }}</template>
+                  <template v-else-if="cloud.hasUnsavedChanges">{{ t('cloud.unsaved_changes') }}</template>
+                  <template v-else>{{ t('cloud.synced') }}</template>
+                </small>
+              </div>
+              <div class="cloud-active-bar__actions">
+                <button
+                  v-if="cloud.hasUnsavedChanges || cloud.status === 'error'"
+                  type="button"
+                  class="command-button command-button--primary"
+                  :disabled="cloud.status === 'saving' || !editor.resumeText"
+                  @click="runCloudAction(() => cloud.saveCurrentResume())"
+                >
+                  <span :class="cloud.status === 'saving' ? 'i-ri-loader-4-line animate-spin' : 'i-ri-upload-cloud-2-line'" aria-hidden="true" />
+                  <span>{{ t('cloud.editor_save_now') }}</span>
+                </button>
+                <RouterLink to="/editor" class="command-button command-button--quiet">
+                  <span>{{ t('cloud.open_editor') }}</span>
+                </RouterLink>
+                <button type="button" class="command-button" @click="detachActive">
+                  <span i-ri-link-unlink-m aria-hidden="true" />
+                  <span>{{ t('cloud.detach') }}</span>
+                </button>
+              </div>
+            </div>
+
             <div class="cloud-list-heading">
               <h3>{{ t('cloud.resumes') }}</h3>
-              <button type="button" class="command-button" @click="runCloudAction(cloud.loadDocuments)">
-                {{ t('cloud.refresh') }}
-              </button>
+              <div class="cloud-list-heading__actions">
+                <a
+                  href="https://drive.yunle.fun"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="command-button command-button--quiet"
+                >
+                  <span i-ri-external-link-line aria-hidden="true" />
+                  <span>{{ t('cloud.open_drive') }}</span>
+                </a>
+                <button type="button" class="command-button" @click="runCloudAction(cloud.loadDocuments)">
+                  {{ t('cloud.refresh') }}
+                </button>
+              </div>
             </div>
             <div v-if="cloud.documents.length" class="cloud-list">
               <article v-for="document in cloud.documents" :key="document._id" :class="{ 'cloud-document--active': cloud.activeBinding?.documentId === document._id }" class="cloud-document">
-                <button type="button" class="cloud-document__main" @click="runCloudAction(() => cloud.openDocument(document._id))">
-                  <span i-ri-file-text-line aria-hidden="true" />
-                  <span>
-                    <strong>{{ document.name }}</strong>
-                    <small>{{ formatDate(document.updatedAt) }} · {{ document.validationStatus === 'valid' ? t('cloud.valid') : t('cloud.invalid_draft') }}</small>
-                  </span>
-                </button>
-                <button type="button" class="command-button command-button--danger" :aria-label="t('cloud.move_to_trash', { name: document.name })" @click="runCloudAction(() => cloud.trashDocument(document._id))">
-                  <span i-ri-delete-bin-line aria-hidden="true" />
-                </button>
+                <form
+                  v-if="renamingId === document._id"
+                  class="cloud-document__rename"
+                  @submit.prevent="submitRename(document._id, document.name)"
+                >
+                  <input
+                    :ref="setRenameInput"
+                    v-model="renameDraft"
+                    class="wr-field-control"
+                    :aria-label="t('cloud.rename_label')"
+                    maxlength="140"
+                    @keydown.esc.prevent="cancelRename"
+                  >
+                  <button
+                    type="submit"
+                    class="command-button command-button--primary"
+                    :aria-label="t('cloud.rename_confirm')"
+                    :disabled="!renameDraft.trim() || renameDraft.trim() === document.name || isRenaming || cloud.status === 'saving'"
+                  >
+                    <span i-ri-check-line aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    class="command-button"
+                    :aria-label="t('cloud.cancel')"
+                    @click="cancelRename"
+                  >
+                    <span i-ri-close-line aria-hidden="true" />
+                  </button>
+                </form>
+                <template v-else>
+                  <button type="button" class="cloud-document__main" @click="runCloudAction(() => cloud.openDocument(document._id))">
+                    <span i-ri-file-text-line aria-hidden="true" />
+                    <span>
+                      <span class="cloud-document__title">
+                        <strong>{{ document.name }}</strong>
+                        <em v-if="cloud.activeBinding?.documentId === document._id" class="cloud-document__badge">{{ t('cloud.active_badge') }}</em>
+                      </span>
+                      <small>{{ formatDate(document.updatedAt) }} · {{ document.validationStatus === 'valid' ? t('cloud.valid') : t('cloud.invalid_draft') }}</small>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    class="command-button command-button--quiet cloud-document__action"
+                    :aria-label="t('cloud.rename_document', { name: document.name })"
+                    @click="startRename(document._id, document.name)"
+                  >
+                    <span i-ri-edit-line aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    class="command-button command-button--danger cloud-document__action"
+                    :aria-label="t('cloud.move_to_trash', { name: document.name })"
+                    @click="runCloudAction(() => cloud.trashDocument(document._id))"
+                  >
+                    <span i-ri-delete-bin-line aria-hidden="true" />
+                  </button>
+                </template>
               </article>
             </div>
             <p v-else class="cloud-list-empty">
@@ -418,16 +567,93 @@ async function runCloudAction(action: () => Promise<unknown>) {
   }
 }
 
-.cloud-list-heading {
+.cloud-conflict {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  border: 1px solid color-mix(in srgb, var(--wr-c-warning), transparent 55%);
+  border-radius: 12px;
+  padding: 10px 12px;
+  color: var(--wr-c-warning);
+  background: var(--wr-c-warning-soft);
+
+  > span {
+    font-size: 18px;
+  }
+
+  p {
+    margin: 0;
+    color: var(--wr-c-text);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+}
+
+.cloud-active-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 10px 14px;
+  margin-top: 14px;
+  border: 1px solid color-mix(in srgb, var(--wr-c-link), transparent 65%);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--wr-c-link), transparent 94%);
+}
+
+.cloud-active-bar__meta {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+
+  span {
+    color: var(--wr-c-link);
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  strong {
+    overflow: hidden;
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  small {
+    color: var(--wr-c-text-muted);
+    font-size: 11px;
+  }
+}
+
+.cloud-active-bar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.cloud-list-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin: 20px 0 7px;
 
   h3 {
     margin: 0;
     font-size: 14px;
   }
+}
+
+.cloud-list-heading__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .cloud-list {
@@ -447,6 +673,33 @@ async function runCloudAction(action: () => Promise<unknown>) {
   &--active {
     background: rgb(127 127 127 / 9%);
   }
+}
+
+.cloud-document__rename {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+}
+
+.cloud-document__title {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.cloud-document__badge {
+  flex: 0 0 auto;
+  border-radius: 999px;
+  padding: 1px 7px;
+  color: var(--wr-c-link);
+  background: color-mix(in srgb, var(--wr-c-link), transparent 86%);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
 }
 
 .cloud-document__main {
@@ -533,6 +786,24 @@ async function runCloudAction(action: () => Promise<unknown>) {
 
   .cloud-new > div {
     grid-template-columns: 1fr;
+  }
+
+  .cloud-conflict {
+    grid-template-columns: auto minmax(0, 1fr);
+
+    button {
+      grid-column: 1 / -1;
+      justify-self: flex-end;
+      min-height: 44px;
+    }
+  }
+
+  .cloud-active-bar__actions button,
+  .cloud-active-bar__actions a,
+  .cloud-document__action,
+  .cloud-document__rename button {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 </style>

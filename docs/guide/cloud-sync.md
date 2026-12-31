@@ -7,13 +7,13 @@ Web Resume remains local-first: editing, preview, and PDF export work without an
 1. Open **Profile** from the side or bottom navigation.
 2. Sign in with YunLeFun.
 3. Give the current resume a file name and choose **Create and save**.
-4. After that first save, changes sync about two seconds after you stop typing.
+4. After that first save, changes sync about two seconds after you stop typing. You can also save, save as a new cloud file, or detach cloud sync directly from the editor toolbar or command palette without losing local edits.
 
 Invalid YAML drafts are still saved and marked as needing fixes. The cloud file contains the original portable YAML and required metadata; local profile overrides such as your name, phone, and email are not included.
 
 ## Multiple devices and conflicts
 
-Open any file in the **Web Resume** section of Profile or the resume source dialog. Web Resume uses optimistic versions. If another device has already saved a newer version, your edit is preserved as a conflict copy instead of overwriting the newer file.
+Open any file in the **Web Resume** section of Profile (with inline rename, Trash, and Open Drive actions) or the resume source dialog. Web Resume uses optimistic versions. If another device has already saved a newer version, your edit is preserved as a conflict copy and surfaced in both Profile and the editor instead of overwriting the newer file.
 
 ## Storage, Trash, and sign-out
 

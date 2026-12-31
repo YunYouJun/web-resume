@@ -55,7 +55,7 @@ const sections = computed<CommandSection[]>(() => {
     ? []
     : app.recentCommandIds
         .map(find)
-        .filter((command): command is ResumeCommand => Boolean(command?.palette !== false))
+        .filter((command): command is ResumeCommand => Boolean(command && command.palette !== false))
 
   const recentIds = new Set(recent.map(command => command.id))
   const grouped = groupOrder.map((group): CommandSection => ({

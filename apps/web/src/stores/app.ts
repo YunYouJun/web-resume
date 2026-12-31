@@ -14,6 +14,7 @@ export const useAppStore = defineStore('app', () => {
   const isFullscreen = ref(false)
 
   const commandPaletteOpen = ref(false)
+  const cloudSaveOpen = ref(false)
   const resumeSourceOpen = ref(false)
   const onboardingOpen = ref(false)
   const aiAssistantOpen = ref(false)
@@ -77,6 +78,7 @@ export const useAppStore = defineStore('app', () => {
     aiAssistantOpen,
     aiAssistantPreset,
     aiAssistantTab,
+    cloudSaveOpen,
     commandPaletteOpen,
     editorSplitRatio,
     hasSeenPrintGuide,

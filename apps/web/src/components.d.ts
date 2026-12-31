@@ -24,6 +24,7 @@ declare module 'vue' {
     BottomMenu: typeof import('./components/BottomMenu.vue')['default']
     CertificateItem: typeof import('./components/certificate/Item.vue')['default']
     CloudAccountButton: typeof import('./components/CloudAccountButton.vue')['default']
+    CloudSaveDialog: typeof import('./components/CloudSaveDialog.vue')['default']
     HelloResume: typeof import('./components/HelloResume.vue')['default']
     IconifyIcon: typeof import('./components/IconifyIcon.vue')['default']
     InfoPageShell: typeof import('./components/InfoPageShell.vue')['default']

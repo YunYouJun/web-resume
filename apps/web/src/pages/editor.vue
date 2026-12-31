@@ -7,6 +7,7 @@ import {
 } from 'reka-ui'
 import { useResumeCommands } from '~/commands'
 import { resumeTemplates } from '~/data/resume-catalog'
+import { useCloudStore } from '~/stores/cloud'
 import { useEditorStore } from '~/stores/editor'
 import {
   appearanceOptions,
@@ -19,10 +20,58 @@ type EditorViewMode = 'split' | 'preview' | 'code'
 
 const editorStore = useEditorStore()
 const app = useAppStore()
+const cloud = useCloudStore()
 const route = useRoute()
 const router = useRouter()
 const { execute } = useResumeCommands()
-const { t } = useI18n()
+const { locale, t } = useI18n()
+
+const cloudIndicator = computed(() => {
+  if (cloud.status === 'saving')
+    return { icon: 'i-ri-loader-4-line animate-spin', label: t('cloud.editor_saving'), tone: 'saving' }
+  if (cloud.syncError)
+    return { icon: 'i-ri-cloud-off-line', label: t('cloud.editor_sync_error'), tone: 'error' }
+  if (cloud.conflictCreated)
+    return { icon: 'i-ri-error-warning-line', label: t('cloud.editor_conflict'), tone: 'warning' }
+  if (cloud.hasUnsavedChanges)
+    return { icon: 'i-ri-upload-cloud-2-line', label: t('cloud.editor_unsaved'), tone: 'warning' }
+  return { icon: 'i-ri-checkbox-circle-line', label: t('cloud.editor_synced'), tone: 'ok' }
+})
+
+function formatCloudTime(value?: number) {
+  if (!value)
+    return ''
+  return new Intl.DateTimeFormat(locale.value, {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  }).format(value)
+}
+
+function notifyCloudError() {
+  if (cloud.errorMessage) {
+    app.showToast({
+      description: cloud.errorMessage,
+      title: t('cloud.toast_action_failed'),
+    })
+  }
+}
+
+async function loginFromEditor() {
+  await cloud.login('/editor')
+  if (cloud.status === 'error')
+    notifyCloudError()
+}
+
+function syncCloudNow() {
+  void cloud.saveCurrentResume().catch(() => {
+    notifyCloudError()
+  })
+}
+
+function detachCloud() {
+  cloud.detachActiveDocument()
+  app.showToast({ title: t('cloud.toast_detached') })
+}
 
 const isFullscreen = toRef(app, 'isFullscreen')
 const viewMode = ref<EditorViewMode>('split')
@@ -340,6 +389,104 @@ async function onFileDrop(event: DragEvent) {
           <span class="editor-bar__label">{{ t('editor.export_yaml') }}</span>
         </button>
 
+        <template v-if="cloud.config.enabled">
+          <button
+            v-if="!cloud.isAuthenticated"
+            type="button"
+            class="editor-bar__btn"
+            :aria-label="t('cloud.editor_login')"
+            :disabled="cloud.status === 'loading'"
+            @click="loginFromEditor"
+          >
+            <span i-ri-cloud-line aria-hidden="true" />
+            <span class="editor-bar__label">{{ t('cloud.editor_login') }}</span>
+          </button>
+          <button
+            v-else-if="!cloud.activeBinding"
+            type="button"
+            class="editor-bar__btn"
+            :aria-label="t('cloud.editor_save_to_drive')"
+            :disabled="!editorStore.resumeText || cloud.status === 'saving'"
+            @click="app.cloudSaveOpen = true"
+          >
+            <span class="i-ri-upload-cloud-2-line" aria-hidden="true" />
+            <span class="editor-bar__label">{{ t('cloud.editor_save_to_drive') }}</span>
+          </button>
+          <PopoverRoot v-else>
+            <PopoverTrigger
+              class="editor-bar__btn"
+              :class="{
+                'editor-bar__btn--danger': cloudIndicator.tone === 'error',
+                'editor-bar__btn--ok': cloudIndicator.tone === 'ok',
+                'editor-bar__btn--warning': cloudIndicator.tone === 'warning' || cloudIndicator.tone === 'saving',
+              }"
+              :aria-label="`${cloud.activeBinding.name} · ${cloudIndicator.label}`"
+            >
+              <span :class="cloudIndicator.icon" aria-hidden="true" />
+              <span class="editor-bar__label">{{ cloudIndicator.label }}</span>
+            </PopoverTrigger>
+            <PopoverPortal>
+              <PopoverContent class="editor-cloud-popover" :side-offset="8" align="end">
+                <div class="editor-cloud-popover__header">
+                  <strong>{{ cloud.activeBinding.name }}</strong>
+                  <span>v{{ cloud.activeBinding.version }}</span>
+                </div>
+                <p class="editor-cloud-popover__meta">
+                  <template v-if="cloud.status === 'saving'">
+                    {{ t('cloud.saving') }}
+                  </template>
+                  <template v-else-if="cloud.hasUnsavedChanges">
+                    {{ t('cloud.unsaved_changes') }}
+                  </template>
+                  <template v-else-if="cloud.lastSavedAt">
+                    {{ t('cloud.saved_at', { date: formatCloudTime(cloud.lastSavedAt) }) }}
+                  </template>
+                  <template v-else>
+                    {{ t('cloud.synced') }}
+                  </template>
+                </p>
+                <div v-if="cloud.conflictCreated" class="editor-cloud-popover__notice" role="status">
+                  <p>{{ t('cloud.conflict_banner', { name: cloud.conflictDocumentName || cloud.activeBinding.name }) }}</p>
+                  <button type="button" @click="cloud.dismissConflict()">
+                    {{ t('cloud.dismiss') }}
+                  </button>
+                </div>
+                <p v-if="cloud.syncError || cloud.errorMessage" class="editor-cloud-popover__error" role="alert">
+                  {{ cloud.syncError || cloud.errorMessage }}
+                </p>
+                <div class="editor-cloud-popover__actions">
+                  <button
+                    type="button"
+                    class="command-button command-button--primary"
+                    :disabled="cloud.status === 'saving' || !editorStore.resumeText"
+                    @click="syncCloudNow"
+                  >
+                    <span :class="cloud.status === 'saving' ? 'i-ri-loader-4-line animate-spin' : 'i-ri-upload-cloud-2-line'" aria-hidden="true" />
+                    <span>{{ t('cloud.editor_save_now') }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="command-button"
+                    :disabled="cloud.status === 'saving' || !editorStore.resumeText"
+                    @click="app.cloudSaveOpen = true"
+                  >
+                    <span i-ri-save-3-line aria-hidden="true" />
+                    <span>{{ t('cloud.editor_save_as_new') }}</span>
+                  </button>
+                  <RouterLink to="/user" class="command-button command-button--quiet">
+                    <span i-ri-cloud-line aria-hidden="true" />
+                    <span>{{ t('cloud.editor_manage') }}</span>
+                  </RouterLink>
+                  <button type="button" class="command-button" @click="detachCloud">
+                    <span i-ri-link-unlink-m aria-hidden="true" />
+                    <span>{{ t('cloud.detach') }}</span>
+                  </button>
+                </div>
+              </PopoverContent>
+            </PopoverPortal>
+          </PopoverRoot>
+        </template>
+
         <button
           type="button"
           class="editor-bar__btn editor-bar__btn--accent"
@@ -442,7 +589,7 @@ async function onFileDrop(event: DragEvent) {
 
     <div v-if="isDraggingFile" class="editor-drop-overlay" aria-live="polite">
       <div class="editor-drop-overlay__card">
-        <span i-ri-upload-cloud-2-line aria-hidden="true" />
+        <span class="i-ri-upload-cloud-2-line" aria-hidden="true" />
         <strong>{{ t('editor.drop_file_hint') }}</strong>
       </div>
     </div>
@@ -595,6 +742,24 @@ async function onFileDrop(event: DragEvent) {
   &:hover:not(:disabled) {
     background: color-mix(in srgb, var(--wr-c-link), transparent 82%);
   }
+}
+
+.editor-bar__btn--ok {
+  border-color: color-mix(in srgb, var(--wr-c-success), transparent 58%);
+  color: var(--wr-c-success);
+  background: color-mix(in srgb, var(--wr-c-success), transparent 90%);
+}
+
+.editor-bar__btn--warning {
+  border-color: color-mix(in srgb, var(--wr-c-warning), transparent 55%);
+  color: var(--wr-c-warning);
+  background: var(--wr-c-warning-soft);
+}
+
+.editor-bar__btn--danger {
+  border-color: color-mix(in srgb, var(--wr-c-danger), transparent 55%);
+  color: var(--wr-c-danger);
+  background: var(--wr-c-danger-soft);
 }
 
 .editor-status {
@@ -927,6 +1092,89 @@ async function onFileDrop(event: DragEvent) {
   height: 10px;
   border: 1px solid rgb(127 127 127 / 45%);
   border-radius: 50%;
+}
+
+.editor-cloud-popover {
+  z-index: var(--overlay-z-index);
+  width: min(320px, calc(100vw - 24px));
+  border: 1px solid var(--wr-c-divider);
+  border-radius: 14px;
+  padding: 14px;
+  color: var(--wr-c-text);
+  background: var(--wr-c-bg);
+  box-shadow: var(--wr-shadow-overlay);
+}
+
+.editor-cloud-popover__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+
+  strong {
+    overflow: hidden;
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  span {
+    flex: 0 0 auto;
+    color: var(--wr-c-text-muted);
+    font-size: 11px;
+  }
+}
+
+.editor-cloud-popover__meta {
+  margin: 4px 0 12px;
+  color: var(--wr-c-text-muted);
+  font-size: 12px;
+}
+
+.editor-cloud-popover__notice,
+.editor-cloud-popover__error {
+  margin: 0 0 10px;
+  border-radius: 9px;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.editor-cloud-popover__notice {
+  color: var(--wr-c-warning);
+  background: var(--wr-c-warning-soft);
+
+  p {
+    margin: 0;
+  }
+
+  button {
+    margin-top: 6px;
+    border: 0;
+    padding: 0;
+    color: inherit;
+    background: transparent;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+}
+
+.editor-cloud-popover__error {
+  color: var(--wr-c-danger);
+  background: var(--wr-c-danger-soft);
+}
+
+.editor-cloud-popover__actions {
+  display: grid;
+  gap: 6px;
+
+  > button,
+  > a {
+    justify-content: flex-start;
+  }
 }
 
 @media (max-width: 900px) {

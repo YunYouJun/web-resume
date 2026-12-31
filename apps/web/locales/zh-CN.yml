@@ -66,6 +66,8 @@ navigation:
   settings: 设置
 
 cloud:
+  active_badge: 当前同步
+  active_summary: 正在同步到云盘
   sync_unavailable: 账号已连接。云简历暂未开放，你仍可在本地编辑、导入和导出。
   account: 云乐坊账号
   account_button: 账号
@@ -78,11 +80,37 @@ cloud:
   cancel: 取消
   clear_confirm: 确定清除这台设备上的简历、个人资料和界面设置吗？云端简历不会删除。
   clear_device: 清除本机数据
+  conflict_banner: 检测到另一台设备已更新此简历，当前改动已另存为冲突副本“{name}”，原文件未被覆盖。
   connected: 已连接云乐坊账号
   connecting: 正在连接…
   confirm_clear: 确认清除
+  detach: 断开同步
+  dismiss: 知道了
   drive_badge: 云乐坊云盘
+  editor_conflict: 已建冲突副本
+  editor_login: 登录云盘
+  editor_manage: 管理云端简历
+  editor_save_as_new: 另存为新云端简历
+  editor_save_now: 立即同步
+  editor_save_to_drive: 存到云盘
+  editor_saving: 同步中…
+  editor_sync_error: 同步失败
+  editor_synced: 已同步
+  editor_unsaved: 待同步
   email: 邮箱
+  error_csrf_unavailable: 云端会话保护暂不可用，请刷新后重试
+  error_empty_content: 简历内容为空，无法保存到云端
+  error_host_auth_failed: 云乐坊客户端授权未完成，请重试
+  error_login_config_changed: 登录配置已变化，请重新发起登录
+  error_name_required: 请先填写简历名称
+  error_phone_required: 请先在云乐坊账号中完成手机号验证
+  error_request_failed: 云端请求失败（HTTP {status}）
+  error_session_exchange_failed: 登录会话建立失败，请重试
+  error_session_restore_failed: 暂时无法恢复云端登录状态
+  error_sign_in_required: 请先登录云乐坊账号再保存到云盘
+  error_too_large: 单份云端简历不能超过 2 MiB
+  error_upload_failed: 云端文件上传失败（HTTP {status}）
+  error_upload_invalid: 云端上传凭证无效，请重试
   first_save: 将当前简历另存到云端
   invalid_draft: 待修正草稿
   kicker: Account & profile
@@ -99,6 +127,8 @@ cloud:
   name: 姓名
   name_placeholder: 例如：前端工程师简历
   no_resumes: 还没有云端简历。为当前内容命名并首次保存吧。
+  open_drive: 在云盘查看
+  open_editor: 去编辑
   override_off: 已停用覆盖
   override_on: 正在覆盖
   page_description: 账号与简历联系资料独立管理。登录不会上传本地简历，也不会覆盖姓名、电话或邮箱。
@@ -106,13 +136,30 @@ cloud:
   phone: 电话
   purge_after: 将于 {date} 后自动清理
   refresh: 刷新
+  rename_confirm: 保存名称
+  rename_document: 重命名“{name}”
+  rename_label: 新的云端简历名称
   restore: 恢复
   resumes: Web Resume
+  save_dialog_description: 为当前简历命名并保存到你的云乐坊云盘空间。
+  save_dialog_invalid_note: 当前 YAML 存在格式错误，仍会作为“待修正草稿”保存到云端。
+  save_dialog_title: 保存到云乐坊云盘
   save_new: 新建并保存
   saved_at: 已于 {date} 同步
   saving: 正在保存到云盘…
   storage: 云盘用量
+  synced: 已同步最新内容
+  toast_action_failed: 云端操作失败
+  toast_conflict_saved: 已保存冲突副本
+  toast_detached: 已断开云端同步，本机内容已保留
+  toast_loaded: 已从云乐坊云盘加载
+  toast_logged_out: 已退出云乐坊账号
+  toast_renamed: 已重命名云端简历
+  toast_restored: 已从回收站恢复
+  toast_saved: 已保存到云乐坊云盘
+  toast_trashed: 已移到回收站
   trash: 回收站（{count}）
+  unsaved_changes: 有未同步改动
   valid: 格式有效
 
 toolbar:
@@ -127,6 +174,10 @@ toolbar:
 command:
   ai_apply: 应用 AI 输出
   ai_health: 本地简历体检
+  cloud_account: 账号与云端简历
+  cloud_detach: 断开当前云端同步
+  cloud_save: 保存到云乐坊云盘
+  cloud_save_as: 另存为新云端简历
   copy_share_link: 复制分享链接
   convert_before_portable: 请先转换这份旧版简历
   editor_only: 请先进入编辑器
