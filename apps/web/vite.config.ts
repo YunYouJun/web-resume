@@ -133,6 +133,7 @@ export default defineConfig(({ isSsrBuild }) => ({
         'img/icons/favicon.svg',
         'img/icons/safari-pinned-tab.svg',
         'img/icons/web-resume-mark.svg',
+        'llms.txt',
         'robots.txt',
       ],
       manifest: {
@@ -180,7 +181,7 @@ export default defineConfig(({ isSsrBuild }) => ({
             cacheableResponse: { statuses: [200] },
           },
         }],
-        navigateFallbackDenylist: [/^\/docs(?:\/|$)/],
+        navigateFallbackDenylist: [/^\/docs(?:\/|$)/, /^\/llms\.txt$/],
       },
     }),
 

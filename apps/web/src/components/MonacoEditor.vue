@@ -9,57 +9,67 @@ import { useEditorStore } from '~/stores/editor'
 import { isClient } from '~/utils'
 
 const editorStore = useEditorStore()
-const container = ref<HTMLElement | null>()
+const container = ref<HTMLElement | null>(null)
+let disposed = false
+let editorInstance: m.editor.IStandaloneCodeEditor | null = null
+
+watch(isDark, (val) => {
+  if (isClient)
+    window.monaco?.editor.setTheme(val ? 'vs-dark' : 'vs')
+})
+
+useResizeObserver(container, () => {
+  editorInstance?.layout()
+})
+
+if (isClient) {
+  useEventListener(window, 'resize', () => {
+    editorInstance?.layout()
+  })
+}
 
 async function start() {
-  if (isClient) {
-    const codeEditor = shallowRef<m.editor.IStandaloneCodeEditor | null>()
+  if (!isClient)
+    return
 
-    // https://github.com/antfu/vite-ssg/issues/74
-    // dynamic import
-    // const { monaco } =
-    const { monaco } = await setupMonaco()
+  // https://github.com/antfu/vite-ssg/issues/74
+  // dynamic import
+  const { monaco } = await setupMonaco()
+  if (disposed || !container.value || editorStore.codeEditor)
+    return
 
-    if (container.value && !editorStore.codeEditor) {
-      codeEditor.value = monaco.editor.create(container.value, {
-        language: 'yaml',
-        theme: isDark.value ? 'vs-dark' : 'vs',
-        wordWrap: 'on',
-        // for monaco-yaml, but has not been solved, see `src/monaco/setup.ts`
-        model: monaco.editor.createModel(
-          editorStore.resumeText,
-          'yaml',
-          monaco.Uri.parse('resume.yml'),
-        ),
-        value: editorStore.resumeText,
-      })
+  const created = monaco.editor.create(container.value, {
+    language: 'yaml',
+    theme: isDark.value ? 'vs-dark' : 'vs',
+    wordWrap: 'on',
+    // for monaco-yaml, see `src/monaco/setup.ts`
+    model: monaco.editor.createModel(
+      editorStore.resumeText,
+      'yaml',
+      monaco.Uri.parse('resume.yml'),
+    ),
+    value: editorStore.resumeText,
+  })
 
-      // add resize for editor
-      globalThis.addEventListener('resize', () => {
-        codeEditor.value?.layout()
-      })
+  editorInstance = created
+  editorStore.setEditor(created)
+  monaco.editor.setTheme(isDark.value ? 'vs-dark' : 'vs')
 
-      editorStore.setEditor(codeEditor.value)
-
-      codeEditor.value!.onDidChangeModelContent((_event: any) => {
-        if (codeEditor.value)
-          editorStore.setResumeText(codeEditor.value.getValue())
-      })
-    }
-
-    watch(isDark, (val) => {
-      monaco.editor.setTheme(val ? 'vs-dark' : 'vs')
-    })
-  }
+  created.onDidChangeModelContent(() => {
+    editorStore.setResumeText(created.getValue())
+  })
 }
 
 onMounted(() => {
-  start()
+  void start()
 })
 
 onUnmounted(() => {
-  editorStore.codeEditor?.getModel()?.dispose()
-  editorStore.codeEditor?.dispose()
+  disposed = true
+  const active = editorInstance || editorStore.codeEditor
+  active?.getModel()?.dispose()
+  active?.dispose()
+  editorInstance = null
   editorStore.codeEditor = null
 })
 </script>

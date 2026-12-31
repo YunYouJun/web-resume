@@ -1,8 +1,14 @@
+import type { Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 
 // Keep the PWA from bypassing the network fixtures in this appearance test.
 test.use({ serviceWorkers: 'block' })
+
+async function chooseOption(page: Page, comboboxName: string | RegExp, optionName: string) {
+  await page.getByRole('combobox', { name: comboboxName }).click()
+  await page.getByRole('option', { name: optionName, exact: true }).click()
+}
 
 const customized = { palette: 'forest', font: 'serif', density: 'dense', photo: 'circle' }
 
@@ -24,12 +30,12 @@ test('customizes appearance, persists it, shares it and exports the same styles'
   await expect(page.locator('.resume .resume__content h2').first()).toHaveCSS('color', 'rgb(0, 0, 0)')
   const yamlBefore = await page.evaluate(() => localStorage.getItem('web-resume-text'))
   await page.goto('/settings')
-  await expect(page).toHaveTitle(/Settings/)
-  await page.getByRole('combobox', { name: /默认模板/ }).selectOption('sidebar')
+  await expect(page).toHaveTitle(/设置|Settings/)
+  await chooseOption(page, /默认模板/, '专业侧栏')
   await page.getByRole('radio', { name: '森林绿', exact: true }).check()
-  await page.getByRole('combobox', { name: '简历字体', exact: true }).selectOption('serif')
-  await page.getByRole('combobox', { name: '内容间距', exact: true }).selectOption('dense')
-  await page.getByRole('combobox', { name: '照片形状', exact: true }).selectOption('circle')
+  await chooseOption(page, '简历字体', '典雅衬线')
+  await chooseOption(page, '内容间距', '紧凑')
+  await chooseOption(page, '照片形状', '圆形')
   const preview = page.getByRole('region', { name: '简历外观预览' }).locator('.resume')
   await expect(preview).toHaveAttribute('data-theme', 'forest')
   await expect(preview).toHaveAttribute('data-font', 'serif')
@@ -37,7 +43,7 @@ test('customizes appearance, persists it, shares it and exports the same styles'
   await expect(preview).toHaveCSS('--resume-theme-accent', '#166448')
   await page.reload()
   await expect(page.getByRole('radio', { name: '森林绿', exact: true })).toBeChecked()
-  await expect(page.getByRole('combobox', { name: '照片形状', exact: true })).toHaveValue('circle')
+  await expect(page.getByRole('combobox', { name: '照片形状', exact: true })).toContainText('圆形')
   expect(await page.evaluate(() => localStorage.getItem('web-resume-text'))).toBe(yamlBefore)
   await page.goto('/')
   await expect(page.locator('.resume')).toHaveAttribute('data-theme', 'forest')
@@ -100,8 +106,8 @@ test('previews photo shapes and resets styles with accessible mobile controls', 
   const preview = page.getByRole('region', { name: '简历外观预览' })
   const photo = preview.locator('.resume-photo')
   await expect(photo).toBeVisible()
-  for (const [shape, radius] of [['square', '0px'], ['rounded', '14px'], ['circle', '50%']]) {
-    await page.getByRole('combobox', { name: '照片形状', exact: true }).selectOption(shape)
+  for (const [label, radius] of [['方角', '0px'], ['圆角', '14px'], ['圆形', '50%']]) {
+    await chooseOption(page, '照片形状', label)
     await expect(photo).toHaveCSS('border-radius', radius)
   }
   await page.getByRole('radio', { name: '梅子紫', exact: true }).check()
@@ -110,7 +116,7 @@ test('previews photo shapes and resets styles with accessible mobile controls', 
   await page.getByRole('radio', { name: '深色', exact: true }).check()
   await expect(page.locator('html')).toHaveClass(/dark/)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
-  for (const control of await section.locator('.settings-field select, .settings-field button, .settings-palettes .settings-segment__option').all())
+  for (const control of await section.locator('.settings-field [role="combobox"], .settings-field button, .settings-palettes .settings-segment__option').all())
     expect((await control.boundingBox())!.height, await control.evaluate(el => el.outerHTML)).toBeGreaterThanOrEqual(44)
   await preview.screenshot({ path: `/tmp/resume-appearance-${browserName}-mobile.png` })
   await page.getByRole('button', { name: '重置配色与样式', exact: true }).click()

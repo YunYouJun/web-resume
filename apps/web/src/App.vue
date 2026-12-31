@@ -60,6 +60,7 @@ useHead(computed(() => ({
   <router-view />
   <AppCommandPalette />
   <ResumeSourceDialog />
+  <AiAssistantDialog />
   <OnboardingDialog />
   <AppToasts />
 </template>

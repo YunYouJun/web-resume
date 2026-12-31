@@ -91,6 +91,14 @@ watch(() => [props.resume, props.url], loadPreview)
   pointer-events: none;
 }
 
+:global(html.dark .resume-preview) {
+  background: #232730;
+}
+
+:global(html.dark .resume-preview::after) {
+  background: linear-gradient(transparent, rgb(35 39 48 / 92%));
+}
+
 .resume-preview__document {
   position: absolute;
   top: 14px;

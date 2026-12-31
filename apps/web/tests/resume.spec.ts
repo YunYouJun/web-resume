@@ -42,6 +42,7 @@ test('reorders resume sections from the visual editor and updates YAML', async (
 
   const dragHandle = page.getByRole('button', { name: '拖拽“代表经历”调整位置' })
   await expect(dragHandle).toHaveAttribute('draggable', 'true')
+  await sections.nth(1).scrollIntoViewIfNeeded()
   await dragHandle.dragTo(sections.nth(1))
 
   await expect(sections.first()).toContainText('教育背景')
@@ -440,15 +441,17 @@ test('exposes persistent settings across desktop, keyboard, and mobile navigatio
 
   await page.getByText('深色', { exact: true }).click()
   await expect(page.locator('html')).toHaveClass(/dark/)
-  await page.getByRole('combobox', { name: '界面语言' }).selectOption('en')
+  await page.getByRole('combobox', { name: '界面语言' }).click()
+  await page.getByRole('option', { name: 'English', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
-  await page.getByRole('combobox', { name: 'Default template' }).selectOption('sidebar')
+  await page.getByRole('combobox', { name: 'Default template' }).click()
+  await page.getByRole('option', { name: 'Professional Sidebar', exact: true }).click()
 
   await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
   await expect(page.locator('html')).toHaveClass(/dark/)
-  await expect(page.getByRole('combobox', { name: 'Default template' })).toHaveValue('sidebar')
+  await expect(page.getByRole('combobox', { name: 'Default template' })).toContainText('Professional Sidebar')
 
   await page.goto('/?example=neutral')
   await expect(page.locator('html')).toHaveClass(/dark/)

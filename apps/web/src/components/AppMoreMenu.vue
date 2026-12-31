@@ -15,6 +15,7 @@ import {
   ToolbarButton,
 } from 'reka-ui'
 import { useResumeCommands } from '~/commands'
+import { formatShortcut, isApplePlatform } from '~/utils/shortcuts'
 
 const props = withDefaults(defineProps<{
   compact?: boolean
@@ -26,15 +27,25 @@ const props = withDefaults(defineProps<{
 
 const { commands: allCommands, execute, find } = useResumeCommands()
 const { t } = useI18n()
+const isApple = ref(false)
+
+onMounted(() => {
+  isApple.value = isApplePlatform()
+})
 
 const commands = computed(() => [
   ...(props.includePreview ? ['resume.preview'] : []),
   'app.commands',
+  'ai.assistant',
+  'resume.import-file',
   'resume.share',
   'resume.share-content',
+  'resume.export-yaml',
+  'resume.export-markdown',
   'resume.export-html',
   'resume.export-portable',
   'resume.restore-example',
+  'view.toggle-dark',
   'navigate.settings',
   'help.onboarding',
   'help.docs',
@@ -89,7 +100,7 @@ function select(command: ResumeCommand) {
           >
             <div :class="command.icon" aria-hidden="true" />
             <span>{{ command.label }}</span>
-            <kbd v-if="command.shortcut" class="app-menu-shortcut">{{ command.shortcut }}</kbd>
+            <kbd v-if="command.shortcut" class="app-menu-shortcut">{{ formatShortcut(command.shortcut, isApple) }}</kbd>
           </DropdownMenuItem>
         </template>
         <DropdownMenuCheckboxItem

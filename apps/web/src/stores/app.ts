@@ -1,4 +1,5 @@
-import type { ResumeItem, ResumeTemplateId } from '~/types'
+import type { CloudResumeBinding, ResumeItem, ResumeTemplateId } from '~/types'
+import type { AiPromptPreset } from '~/utils/resume-ai'
 import { isClient } from '@vueuse/core'
 import { acceptHMRUpdate, defineStore, skipHydrate } from 'pinia'
 import { defaultResumeTemplateId, resolveResumeTemplateId } from '~/data/resume-catalog'
@@ -15,11 +16,16 @@ export const useAppStore = defineStore('app', () => {
   const commandPaletteOpen = ref(false)
   const resumeSourceOpen = ref(false)
   const onboardingOpen = ref(false)
+  const aiAssistantOpen = ref(false)
+  const aiAssistantTab = ref<'prompt' | 'apply' | 'health'>('prompt')
+  const aiAssistantPreset = ref<AiPromptPreset>('polish')
   const isResumeLoading = ref(false)
   const resumeLoadError = ref('')
+  const skipInitialEditorReset = ref(false)
 
   const hasSeenPrintGuide = skipHydrate(useStorage(`${namespace}:print-guide-seen`, false))
   const recentCommandIds = skipHydrate(useStorage<string[]>(`${namespace}:recent-commands`, []))
+  const editorSplitRatio = skipHydrate(useStorage<number>(`${namespace}:editor-split`, 0.5))
 
   const toastOpen = ref(false)
   const toast = ref<{
@@ -31,16 +37,12 @@ export const useAppStore = defineStore('app', () => {
 
   const restoreSnapshot = ref<{
     baseline: string
+    cloudBinding?: CloudResumeBinding | null
+    ownerCloudDocumentId?: string | null
     resume: ResumeItem
     text: string
   }>()
 
-  /**
-   * 搜索关键字
-   */
-  const queryStr = ref('')
-
-  const overrideResumeText = skipHydrate(useStorage(`${namespace}:override-resume`, ''))
   const resumeTemplateId = skipHydrate(useStorage<ResumeTemplateId>(`${namespace}:resume-template`, defaultResumeTemplateId))
   resumeTemplateId.value = resolveResumeTemplateId(resumeTemplateId.value)
 
@@ -63,8 +65,20 @@ export const useAppStore = defineStore('app', () => {
     isFullscreen.value = !isFullscreen.value
   }
 
+  function openAiAssistant(options?: { tab?: 'prompt' | 'apply' | 'health', preset?: AiPromptPreset }) {
+    if (options?.tab)
+      aiAssistantTab.value = options.tab
+    if (options?.preset)
+      aiAssistantPreset.value = options.preset
+    aiAssistantOpen.value = true
+  }
+
   return {
+    aiAssistantOpen,
+    aiAssistantPreset,
+    aiAssistantTab,
     commandPaletteOpen,
+    editorSplitRatio,
     hasSeenPrintGuide,
     isResumeLoading,
     isFullscreen,
@@ -75,11 +89,10 @@ export const useAppStore = defineStore('app', () => {
     resumeLoadError,
     resumeSourceOpen,
     showToolbar,
-    queryStr,
+    skipInitialEditorReset,
     toast,
     toastOpen,
 
-    overrideResumeText,
     resumeTemplateId,
     resumeAppearance,
 
@@ -87,6 +100,7 @@ export const useAppStore = defineStore('app', () => {
     usedResumes,
     copiedResumeUrl,
 
+    openAiAssistant,
     toggleFullscreen,
     recordCommand(id: string) {
       recentCommandIds.value = [id, ...recentCommandIds.value.filter(commandId => commandId !== id)].slice(0, 5)

@@ -2,12 +2,19 @@
 import { ToolbarButton, ToolbarRoot } from 'reka-ui'
 import { useResumeCommands } from '~/commands'
 import { isDark, toggleDark } from '~/composables'
+import { formatShortcut, isApplePlatform } from '~/utils/shortcuts'
 
 const app = useAppStore()
 const editor = useEditorStore()
 const { execute } = useResumeCommands()
 const { t } = useI18n()
+const isApple = ref(false)
 
+onMounted(() => {
+  isApple.value = isApplePlatform()
+})
+
+const commandShortcut = computed(() => formatShortcut('Mod+Shift+P', isApple.value))
 const currentResumeLabel = computed(() => app.curResume.title || app.curResume.url || t('toolbar.current_resume'))
 
 useEventListener('beforeprint', () => {
@@ -50,7 +57,7 @@ useEventListener('afterprint', () => {
           >
             <span i-ri-search-line aria-hidden="true" />
             <span>{{ t('toolbar.open_commands') }}</span>
-            <kbd>Mod ⇧ P</kbd>
+            <kbd>{{ commandShortcut }}</kbd>
           </ToolbarButton>
           <ToolbarButton
             type="button"

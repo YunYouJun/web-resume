@@ -43,6 +43,10 @@ const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
 
+useHead(computed(() => ({
+  title: `${t('page_title.explore')} · Web Resume`,
+})))
+
 const dataGroups: ResumeExampleCategory[] = ['universal', 'career', 'student', 'creator', 'playful']
 const templateCategories: TemplateCategoryFilter[] = ['all', 'universal', 'professional', 'creative']
 
@@ -51,7 +55,7 @@ function firstQueryValue(value: unknown) {
 }
 
 const queryExampleId = resolveResumeExampleId(route.query.example)
-const hasCurrentResume = computed(() => Boolean(editor.resumeJson && app.curResume.url))
+const hasCurrentResume = computed(() => Boolean(editor.resumeJson && editor.resumeText))
 const selectedDataId = ref<DataSelectionId>(queryExampleId || (hasCurrentResume.value ? 'current' : defaultResumeExampleId))
 const selectedExample = computed(() => selectedDataId.value === 'current'
   ? undefined
@@ -67,10 +71,13 @@ const selectedSource = computed<ResumeRouteSource>(() => selectedDataId.value ==
   : { id: selectedDataId.value, type: 'example' })
 const selectedResume = computed(() => selectedDataId.value === 'current' ? editor.resumeJson : undefined)
 const selectedSourceUrl = computed(() => selectedDataId.value === 'current'
-  ? app.curResume.url
+  ? (app.curResume.url || undefined)
   : selectedExample.value!.url)
 const replacesCurrentData = computed(() => selectedDataId.value !== 'current'
   && (app.curResume.id !== selectedDataId.value || app.curResume.url !== selectedExample.value?.url))
+const shouldConfirmReplace = computed(() => replacesCurrentData.value && (
+  editor.isResumeDirty || (!app.curResume.url && Boolean(editor.resumeJson))
+))
 
 const categoryFilter = computed<TemplateCategoryFilter>(() => {
   const value = firstQueryValue(route.query.category)
@@ -244,7 +251,7 @@ onMounted(() => {
         <ResumeTemplate
           v-for="template in filteredTemplates"
           :key="template.id"
-          :confirm-before-open="replacesCurrentData && editor.isResumeDirty"
+          :confirm-before-open="shouldConfirmReplace"
           :resume="selectedResume"
           :source="selectedSource"
           :source-name="selectedDataName"

@@ -76,6 +76,127 @@ export function detectResumeFormat(value: unknown): ResumeFormat {
   return isRecord(value.basics) ? 'json-resume' : 'unknown'
 }
 
+function validateKeywordDetail(detail: unknown, path: string, errors: string[]) {
+  if (typeof detail === 'string')
+    return
+  if (!isRecord(detail)) {
+    errors.push(`${path} must be string or object`)
+    return
+  }
+  for (const field of ['name', 'icon', 'logo'] as const) {
+    if (detail[field] !== undefined && typeof detail[field] !== 'string')
+      errors.push(`${path}/${field} must be string`)
+  }
+}
+
+function validateExtensionItem(item: unknown, path: string, errors: string[]) {
+  if (item === undefined)
+    return
+  if (!isRecord(item)) {
+    errors.push(`${path} must be object`)
+    return
+  }
+  for (const field of ['logo', 'icon', 'city', 'start', 'end', 'repo'] as const) {
+    if (item[field] !== undefined && typeof item[field] !== 'string')
+      errors.push(`${path}/${field} must be string`)
+  }
+  if (item.open !== undefined && typeof item.open !== 'boolean')
+    errors.push(`${path}/open must be boolean`)
+  if (item.badges !== undefined) {
+    const validArray = Array.isArray(item.badges) && item.badges.every(entry => typeof entry === 'string')
+    const validRecord = isRecord(item.badges) && Object.values(item.badges).every(entry => typeof entry === 'string')
+    if (!validArray && !validRecord)
+      errors.push(`${path}/badges must be array or record of strings`)
+  }
+  if (item.keywordDetails !== undefined) {
+    if (!Array.isArray(item.keywordDetails))
+      errors.push(`${path}/keywordDetails must be array`)
+    else
+      item.keywordDetails.forEach((detail, idx) => validateKeywordDetail(detail, `${path}/keywordDetails/${idx}`, errors))
+  }
+}
+
+function validateWebResumeExtension(extension: unknown): string[] {
+  if (extension === undefined)
+    return []
+  if (!isRecord(extension))
+    return ['/x-web-resume must be object']
+
+  const errors: string[] = []
+  if (extension.basics !== undefined) {
+    if (!isRecord(extension.basics)) {
+      errors.push('/x-web-resume/basics must be object')
+    }
+    else {
+      for (const field of ['location', 'sex', 'birth'] as const) {
+        if (extension.basics[field] !== undefined && typeof extension.basics[field] !== 'string')
+          errors.push(`/x-web-resume/basics/${field} must be string`)
+      }
+      if (extension.basics.age !== undefined && typeof extension.basics.age !== 'string' && typeof extension.basics.age !== 'number')
+        errors.push('/x-web-resume/basics/age must be string or number')
+    }
+  }
+  if (extension.sectionOrder !== undefined && (!Array.isArray(extension.sectionOrder) || extension.sectionOrder.some(item => typeof item !== 'string')))
+    errors.push('/x-web-resume/sectionOrder must be array of strings')
+  if (extension.sections !== undefined) {
+    if (!isRecord(extension.sections)) {
+      errors.push('/x-web-resume/sections must be object')
+    }
+    else {
+      for (const [key, section] of Object.entries(extension.sections)) {
+        if (!isRecord(section)) {
+          errors.push(`/x-web-resume/sections/${key} must be object`)
+          continue
+        }
+        for (const field of ['title', 'icon'] as const) {
+          if (section[field] !== undefined && typeof section[field] !== 'string')
+            errors.push(`/x-web-resume/sections/${key}/${field} must be string`)
+        }
+        if (section.items !== undefined) {
+          if (!Array.isArray(section.items))
+            errors.push(`/x-web-resume/sections/${key}/items must be array`)
+          else
+            section.items.forEach((item, idx) => validateExtensionItem(item, `/x-web-resume/sections/${key}/items/${idx}`, errors))
+        }
+      }
+    }
+  }
+  if (extension.contacts !== undefined) {
+    if (!isRecord(extension.contacts)) {
+      errors.push('/x-web-resume/contacts must be object')
+    }
+    else {
+      for (const [key, contact] of Object.entries(extension.contacts)) {
+        if (!isRecord(contact)) {
+          errors.push(`/x-web-resume/contacts/${key} must be object`)
+          continue
+        }
+        for (const field of ['icon', 'label'] as const) {
+          if (contact[field] !== undefined && typeof contact[field] !== 'string')
+            errors.push(`/x-web-resume/contacts/${key}/${field} must be string`)
+        }
+      }
+    }
+  }
+  if (extension.other !== undefined) {
+    if (!isRecord(extension.other)) {
+      errors.push('/x-web-resume/other must be object')
+    }
+    else {
+      for (const field of ['title', 'icon'] as const) {
+        if (extension.other[field] !== undefined && typeof extension.other[field] !== 'string')
+          errors.push(`/x-web-resume/other/${field} must be string`)
+      }
+      if (extension.other.info !== undefined && (!Array.isArray(extension.other.info) || extension.other.info.some(item => typeof item !== 'string')))
+        errors.push('/x-web-resume/other/info must be array of strings')
+    }
+  }
+  if (extension.footer !== undefined && (!isRecord(extension.footer) || typeof extension.footer.link !== 'string'))
+    errors.push('/x-web-resume/footer/link must be string')
+
+  return errors
+}
+
 export function readResumeDocument(value: unknown): ResumeDocumentResult {
   const format = detectResumeFormat(value)
   if (format === 'unknown') {
@@ -98,15 +219,40 @@ export function readResumeDocument(value: unknown): ResumeDocumentResult {
     }
   }
 
-  const valid = validateJsonResume(value)
+  const schemaValid = validateJsonResume(value)
   const resume = value as JsonResume
+  const extErrors = validateWebResumeExtension(resume['x-web-resume'])
+  const errors = [
+    ...(schemaValid ? [] : validationErrors(validateJsonResume.errors)),
+    ...extErrors,
+  ]
+  if (errors.length) {
+    return {
+      errors,
+      format,
+      renderResume: undefined,
+      valid: false,
+      warnings: [],
+    }
+  }
 
-  return {
-    errors: valid ? [] : validationErrors(validateJsonResume.errors),
-    format,
-    renderResume: valid ? renderJsonResume(resume) : undefined,
-    valid,
-    warnings: [],
+  try {
+    return {
+      errors: [],
+      format,
+      renderResume: renderJsonResume(resume),
+      valid: true,
+      warnings: [],
+    }
+  }
+  catch (error) {
+    return {
+      errors: [`/x-web-resume ${error instanceof Error ? error.message : String(error)}`],
+      format,
+      renderResume: undefined,
+      valid: false,
+      warnings: [],
+    }
   }
 }
 
@@ -688,7 +834,9 @@ export function renderJsonResume(resume: JsonResume): ResumeInfo {
     volunteer: 'volunteer',
     work: 'work',
   } as const
-  const preferredOrder = extension?.sectionOrder || [...jsonResumeSectionKeys, 'other']
+  const preferredOrder = Array.isArray(extension?.sectionOrder)
+    ? extension.sectionOrder
+    : [...jsonResumeSectionKeys, 'other']
   const renderOrder = preferredOrder
     .map(section => standardToRender[section as keyof typeof standardToRender])
     .filter((section): section is keyof typeof available => Boolean(section))

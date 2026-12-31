@@ -13,9 +13,11 @@ declare module 'vue' {
   export interface GlobalComponents {
     AddressBar: typeof import('./components/AddressBar.vue')['default']
     AddressBarInput: typeof import('./components/AddressBarInput.vue')['default']
+    AiAssistantDialog: typeof import('./components/AiAssistantDialog.vue')['default']
     AppCommandPalette: typeof import('./components/AppCommandPalette.vue')['default']
     AppMenubar: typeof import('./components/AppMenubar.vue')['default']
     AppMoreMenu: typeof import('./components/AppMoreMenu.vue')['default']
+    AppSelect: typeof import('./components/AppSelect.vue')['default']
     AppToasts: typeof import('./components/AppToasts.vue')['default']
     BaseFooter: typeof import('./components/base/Footer.vue')['default']
     BaseTitle: typeof import('./components/base/Title.vue')['default']

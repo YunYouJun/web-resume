@@ -26,6 +26,23 @@ noun:
 
 editor:
   name: Edit your resume online
+  view_split: Split
+  view_preview: Preview
+  view_code: Edit
+  appearance: Style
+  ai_assistant: AI Assistant
+  import_file: Import
+  export_yaml: Export YAML
+  status_valid: Valid
+  status_errors: '{count} errors'
+  error_title: YAML could not be rendered
+  error_hint: Fix the errors below to restore the preview, or send them to AI for help.
+  error_location: Line {line}, column {column}
+  error_jump: Jump to line
+  error_fix_with_ai: Fix with AI
+  drop_file_hint: Drop to import a local YAML or JSON resume
+  resize_handle: Resize preview and editor panes
+  reset_appearance: Reset
 
 resume_editor:
   drag_section: Drag “{title}” to reorder
@@ -109,13 +126,18 @@ toolbar:
   utility_actions: Utility actions
 
 command:
+  ai_apply: Apply AI output
+  ai_health: Resume health check
   copy_share_link: Copy share link
   convert_before_portable: Convert this legacy resume first
   editor_only: Open the editor first
   exit_fullscreen: Exit fullscreen
   examples: Example resumes
+  export_markdown: Export Markdown
   export_pdf: Export PDF
   export_html: Export standalone HTML
+  export_yaml: Export YAML source
+  import_file: Import local file
   share_content: Copy current content link
   share_content_description: Contains current YAML. Anyone with the link can read it; local profile overrides are excluded.
   export_portable: Export portable JSON Resume
@@ -125,6 +147,7 @@ command:
   help: Help
   load_resume: Load resume
   no_results: No matching commands
+  open_ai: AI resume assistant
   open_commands: Search commands
   open_docs: Documentation
   open_editor: Open editor
@@ -215,8 +238,10 @@ settings:
 
 resume_source:
   cloud_description: Open from your Drive
-  description: Paste a YAML URL, or choose a recent or example resume.
+  description: Paste a YAML URL, import a local file, or choose a recent or example resume.
   error: 'Could not load resume: {message}'
+  import_local: Import local YAML / JSON
+  import_local_hint: Files are read locally in your browser and never uploaded automatically.
   label: Resume YAML URL
   loading: Loading…
   recent_description: Switch quickly between resumes you've loaded
@@ -230,9 +255,95 @@ onboarding:
   edit_title: Open editor
   example_description: Explore the format and print flow with a built-in example.
   example_title: Try an example
+  quick_ai: AI resume assistant
+  quick_explore: Browse templates
+  quick_import: Import local file
   source_description: Use a public or supported resume YAML URL.
   source_title: Paste YAML URL
   title: Build your resume in three steps
+
+page_title:
+  about: About
+  explore: Resume Templates
+  privacy: Privacy Policy
+  settings: Settings
+  support: Help and Support
+  user: Account & Profile
+
+ai:
+  title: AI Resume Assistant
+  description: Local-first workflow. Generate a redacted prompt for any AI tool, then validate and undoably apply the YAML back into the editor.
+  tabs:
+    prompt: Prompt studio
+    apply: Apply output
+    health: Health check
+  presets:
+    polish: Polish bullets
+    tailor: Tailor to JD
+    translate: Translate
+    from-text: From raw text
+    review: Review
+    fix-yaml: Fix errors
+  prompt:
+    redact_label: Redact phone & email
+    redact_hint: Replaces phone numbers and emails with placeholders by default before copying.
+    jd_label: Target job description (JD)
+    jd_placeholder: Paste target role responsibilities and requirements…
+    raw_label: Raw notes or resume text
+    raw_placeholder: Paste plain-text resume content, bio, or project notes…
+    target_lang: Target language
+    lang_en: English
+    lang_zh: Simplified Chinese
+    preview_label: Generated prompt
+    char_count: '{count} chars'
+    copy_prompt: Copy prompt
+    copy_markdown: Copy Markdown
+    copy_llms: Copy llms.txt link
+  apply:
+    label: Paste AI reply
+    placeholder: Paste the full AI reply containing a ```yaml block or raw YAML / JSON…
+    paste_clipboard: Paste from clipboard
+    empty_hint: Code blocks are extracted and validated against Web Resume v0.4 rules before applying.
+    valid_title: Validated and ready to apply
+    invalid_title: Validation failed
+    format_json: JSON Resume v0.4
+    format_legacy: Legacy format
+    lines_summary: '{prev} → {next} lines ({delta})'
+    sections_added: 'Added sections: {sections}'
+    sections_removed: 'Removed sections: {sections}'
+    apply_button: Apply to editor (undoable)
+  health:
+    score_label: Resume health score
+    chars: Content chars
+    page: Estimated length
+    metrics: Quantified bullets
+    sections: Sections
+    page_short: Short
+    page_one: ~1 A4 page
+    page_multi: May exceed 1 page
+    optimize_action: Optimize with AI
+    checks:
+      schema_label: Format & schema
+      schema_v04: Matches JSON Resume v0.4 for portable export and sharing.
+      schema_legacy: Uses legacy YAML format; convert it from the editor banner.
+      schema_error: 'Validation failed: {message}'
+      basics_label: Basics & contact
+      basics_pass: Name, role label, email, and phone are present.
+      basics_warn: 'Consider adding: {fields} ({count} contact entries).'
+      sections_label: Core sections
+      sections_pass: All core sections are present ({count} total sections).
+      sections_tip: 'Add education, experience, or skills sections ({count} total sections).'
+      metrics_label: Quantified outcomes
+      metrics_pass: '{count}/{total} highlights include numbers ({ratio}%).'
+      metrics_warn: Only {count}/{total} highlights include numbers ({ratio}%); add measurable outcomes.
+      metrics_empty: No work or project highlights yet. Add measurable achievements.
+      dates_label: Date formatting
+      dates_pass: Dates use ISO format or ongoing conventions.
+      dates_warn: '{count} date values are not standard ISO format (e.g. YYYY-MM).'
+      length_label: Length & pacing
+      length_pass: '~{chars} chars, well suited for one A4 page.'
+      length_short: '~{chars} chars, quite brief. Expand your core projects.'
+      length_long: '~{chars} chars, may exceed one page. Tailor to the target role.'
 
 template_market:
   title: Resume templates
@@ -340,7 +451,14 @@ template_market:
     visual_story: Visual storytelling
 
 toast:
+  ai_applied: AI resume output applied (undoable)
   example_restored: Example resume restored
+  file_import_failed: Could not import local file
+  file_imported: Imported {name}
+  llms_link_copied: llms.txt link copied
+  markdown_copied: Markdown copied
+  markdown_exported: Markdown resume downloaded
+  prompt_copied: Prompt copied. Paste it into any AI tool.
   content_share_failed: Copy failed. Allow clipboard access and keep YAML below 48 KiB; use a source link for larger resumes.
   link_copied: Share link copied
   notification: Notification
@@ -351,3 +469,4 @@ toast:
   print_guide_title: Opening the print dialog
   portable_exported: Portable JSON Resume downloaded
   restore_undone: Restore undone
+  yaml_exported: YAML source downloaded

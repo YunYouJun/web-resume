@@ -13,8 +13,9 @@
 - Display your resume on the web
 - Can be printed as A4 PDF
 - Configure your resume content via YAML
-  - Support online editing preview (If you need to store resumes, you should use the local method.)
-  - Custom Style
+  - Online editing preview, local `.yml` / `.json` import, and YAML / Markdown / HTML / PDF export
+  - Multiple templates plus customizable palettes, typography, spacing, and photo shapes (carried in share links and exports)
+  - Local-first AI Resume Assistant (redacted prompt studio, validated undoable import, local health check) and `/llms.txt`
   - Online Parse
   - YAML validation, providing field validation and type hinting (Maybe you need install [vscode-yaml](https://github.com/redhat-developer/vscode-yaml))
 - PWA

@@ -1,14 +1,14 @@
 <script lang="ts" setup>
-const { locale } = useI18n()
+const { locale, t } = useI18n()
 const isZh = computed(() => locale.value.startsWith('zh'))
 
-useHead({
-  title: 'Privacy Policy · Web Resume',
+useHead(computed(() => ({
+  title: `${t('page_title.privacy')} · Web Resume`,
   meta: [{
     name: 'description',
     content: 'How Web Resume processes resume content, local profile data, analytics, and external requests.',
   }],
-})
+})))
 </script>
 
 <template>
@@ -26,6 +26,7 @@ useHead({
         <li><strong>本地资料：</strong>姓名、电话、邮箱、编辑器内容、当前与最近使用的简历、界面设置保存在浏览器本地存储中。姓名、电话、邮箱等本地覆盖字段不会随云同步上传。</li>
         <li><strong>可选账号与云同步：</strong>登录云乐坊账号后，简历原始 YAML、文件名、模板、校验状态、版本和保存时间会保存在你的云乐坊云盘空间；会话使用安全 Cookie 维持。</li>
         <li><strong>基础使用数据：</strong>站点通过 Google Tag Manager 加载站点所有者配置的统计工具，用于了解页面使用情况和改进产品。</li>
+        <li><strong>AI 助手与本地体检：</strong>AI 提示词生成、脱敏处理、回复校验和健康分计算均在浏览器本地完成，不会向 Web Resume 服务器或第三方模型发送你的简历；复制到剪贴板前默认脱敏电话与邮箱。</li>
       </ul>
     </section>
 
@@ -76,6 +77,7 @@ useHead({
         <li><strong>Local profile data:</strong> your name, phone, email, editor content, current and recent resumes, and interface settings are kept in browser storage. Local name, phone, and email overrides are never uploaded by cloud sync.</li>
         <li><strong>Optional account and cloud sync:</strong> after you sign in with YunLeFun, the original resume YAML plus its name, template, validation status, version, and save times are stored in your YunLeFun Drive space. A secure cookie maintains the app session.</li>
         <li><strong>Basic usage data:</strong> Google Tag Manager loads analytics selected by the site owner to understand usage and improve the product.</li>
+        <li><strong>AI Assistant & health check:</strong> prompt generation, contact redaction, output validation, and health scoring all run locally in your browser and never send your resume to Web Resume servers or third-party AI APIs. Phone numbers and emails are redacted by default before copying.</li>
       </ul>
     </section>
 

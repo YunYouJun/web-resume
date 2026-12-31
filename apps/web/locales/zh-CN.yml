@@ -25,6 +25,23 @@ noun:
 
 editor:
   name: 在线编辑你的简历吧！
+  view_split: 分栏
+  view_preview: 预览
+  view_code: 编辑
+  appearance: 外观
+  ai_assistant: AI 助手
+  import_file: 导入
+  export_yaml: 导出 YAML
+  status_valid: 格式有效
+  status_errors: '{count} 处错误'
+  error_title: YAML 暂时无法渲染
+  error_hint: 请修复以下问题后再预览，或直接交给 AI 协助修复。
+  error_location: '第 {line} 行，第 {column} 列'
+  error_jump: 定位到错误行
+  error_fix_with_ai: 交给 AI 修复
+  drop_file_hint: 松开以导入本地 YAML / JSON 简历
+  resize_handle: 调整预览与编辑器宽度
+  reset_appearance: 重置
 
 resume_editor:
   drag_section: 拖拽“{title}”调整位置
@@ -108,13 +125,18 @@ toolbar:
   utility_actions: 辅助操作
 
 command:
+  ai_apply: 应用 AI 输出
+  ai_health: 本地简历体检
   copy_share_link: 复制分享链接
   convert_before_portable: 请先转换这份旧版简历
   editor_only: 请先进入编辑器
   exit_fullscreen: 退出全屏
   examples: 示例简历
+  export_markdown: 导出 Markdown
   export_pdf: 导出 PDF
   export_html: 导出独立 HTML
+  export_yaml: 导出 YAML 源文件
+  import_file: 导入本地文件
   share_content: 复制当前内容链接
   share_content_description: 链接包含当前 YAML，任何获得链接的人均可读取；不包含本机个人信息覆盖。
   export_portable: 导出标准 JSON Resume
@@ -124,6 +146,7 @@ command:
   help: 帮助
   load_resume: 加载简历
   no_results: 没有找到相关命令
+  open_ai: AI 简历助手
   open_commands: 搜索命令
   open_docs: 使用文档
   open_editor: 打开编辑器
@@ -214,8 +237,10 @@ settings:
 
 resume_source:
   cloud_description: 从你的云盘打开
-  description: 粘贴 YAML 地址，或从最近使用和示例中选择。
+  description: 粘贴 YAML 地址，导入本地文件，或从最近使用和示例中选择。
   error: 无法加载简历：{message}
+  import_local: 导入本地 YAML / JSON
+  import_local_hint: 文件仅在浏览器本地读取，不会自动上传。
   label: 简历 YAML 地址
   loading: 正在加载…
   recent_description: 快速切换已加载过的简历
@@ -229,9 +254,95 @@ onboarding:
   edit_title: 打开编辑器
   example_description: 先用内置示例了解格式和打印效果。
   example_title: 试用示例
+  quick_ai: AI 简历助手
+  quick_explore: 浏览模板库
+  quick_import: 导入本地文件
   source_description: 使用公开或受支持的简历 YAML 地址。
   source_title: 粘贴 YAML 地址
   title: 三步开始制作简历
+
+page_title:
+  about: 关于
+  explore: 简历模板
+  privacy: 隐私政策
+  settings: 设置
+  support: 帮助与支持
+  user: 账号与资料
+
+ai:
+  title: AI 简历助手
+  description: 纯本地工作流：生成脱敏提示词复制到任意 AI 工具，再安全校验并可撤销地写回编辑器。
+  tabs:
+    prompt: 提示词工坊
+    apply: 应用输出
+    health: 本地体检
+  presets:
+    polish: 润色亮点
+    tailor: 匹配 JD
+    translate: 翻译简历
+    from-text: 文本生成
+    review: 审查建议
+    fix-yaml: 修复错误
+  prompt:
+    redact_label: 脱敏手机号与邮箱
+    redact_hint: 默认将电话与邮箱替换为占位符，减少隐私外泄风险。
+    jd_label: 目标岗位 JD
+    jd_placeholder: 粘贴目标岗位职责与任职要求…
+    raw_label: 原始履历或经历要点
+    raw_placeholder: 粘贴旧简历文本、自我介绍或零散项目笔记…
+    target_lang: 目标语言
+    lang_en: 英文 (English)
+    lang_zh: 简体中文
+    preview_label: 生成的提示词
+    char_count: '{count} 字'
+    copy_prompt: 复制提示词
+    copy_markdown: 复制 Markdown
+    copy_llms: 复制 llms.txt 链接
+  apply:
+    label: 粘贴 AI 返回的内容
+    placeholder: 直接粘贴包含 ```yaml 代码块或纯 YAML / JSON 的完整回复…
+    paste_clipboard: 从剪贴板粘贴
+    empty_hint: 系统会自动提取代码块并按 Web Resume v0.4 规则校验，不会静默覆写原内容。
+    valid_title: 校验通过，可安全应用
+    invalid_title: 暂未通过校验
+    format_json: JSON Resume v0.4
+    format_legacy: 旧版格式
+    lines_summary: '{prev} → {next} 行（{delta}）'
+    sections_added: '新增板块：{sections}'
+    sections_removed: '移除板块：{sections}'
+    apply_button: 应用到编辑器（可撤销）
+  health:
+    score_label: 简历健康分
+    chars: 有效字数
+    page: 预计篇幅
+    metrics: 量化亮点
+    sections: 板块数量
+    page_short: 偏简短
+    page_one: 约 1 页 A4
+    page_multi: 可能超过 1 页
+    optimize_action: 用 AI 优化
+    checks:
+      schema_label: 数据格式与校验
+      schema_v04: 已符合 JSON Resume v0.4 规范，兼容导出与分享。
+      schema_legacy: 当前为旧版 YAML 格式，可在编辑器顶部一键转换。
+      schema_error: '校验未通过：{message}'
+      basics_label: 基础信息与联系方式
+      basics_pass: 姓名、定位、邮箱与电话均已填写。
+      basics_warn: '建议补全：{fields}（当前共 {count} 项联系方式）。'
+      sections_label: 核心板块完整度
+      sections_pass: 核心板块齐全（共 {count} 个板块）。
+      sections_tip: '建议补全教育、经历或技能板块（当前 {count} 个板块）。'
+      metrics_label: 量化成果占比
+      metrics_pass: '{count}/{total} 条亮点含数据指标（{ratio}%）。'
+      metrics_warn: '仅 {count}/{total} 条亮点含数据指标（{ratio}%），建议补充量化结果。'
+      metrics_empty: 暂无工作或项目亮点条目，建议添加可衡量的成果描述。
+      dates_label: 日期格式规范
+      dates_pass: 所有起止日期均符合 ISO 规范或进行中约定。
+      dates_warn: '有 {count} 处日期非标准 ISO 格式（如 YYYY-MM）。'
+      length_label: 篇幅与节奏
+      length_pass: '约 {chars} 字，适合一页 A4 排版。'
+      length_short: '约 {chars} 字，内容偏精简，可适当展开核心项目。'
+      length_long: '约 {chars} 字，可能超出单页，建议按目标岗位精简。'
 
 template_market:
   title: 简历模板
@@ -339,7 +450,14 @@ template_market:
     visual_story: 视觉叙事
 
 toast:
+  ai_applied: 已应用 AI 生成的简历内容，可随时撤销
   example_restored: 已恢复示例简历
+  file_import_failed: 本地文件导入失败
+  file_imported: 已导入 {name}
+  llms_link_copied: llms.txt 链接已复制
+  markdown_copied: Markdown 已复制
+  markdown_exported: 已下载 Markdown 简历
+  prompt_copied: 提示词已复制，粘贴到任意 AI 工具即可使用
   content_share_failed: 复制失败：请允许剪贴板访问，且 YAML 内容不能超过 48 KiB。较大简历请使用源文件链接分享。
   link_copied: 分享链接已复制
   notification: 通知
@@ -350,3 +468,4 @@ toast:
   print_guide_title: 即将打开打印窗口
   portable_exported: 已下载标准 JSON Resume
   restore_undone: 已撤销恢复操作
+  yaml_exported: 已下载 YAML 源文件

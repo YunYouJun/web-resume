@@ -1,4 +1,8 @@
 <script lang="ts" setup>
+import { useResumeCommands } from '~/commands'
+
+const app = useAppStore()
+const { execute } = useResumeCommands()
 const { t } = useI18n()
 </script>
 
@@ -12,6 +16,21 @@ const { t } = useI18n()
     </h1>
     <p>{{ t('onboarding.description') }}</p>
     <OnboardingSteps />
+
+    <div class="resume-empty-state__links">
+      <RouterLink class="command-button command-button--quiet" to="/explore">
+        <span i-ri-compass-line aria-hidden="true" />
+        <span>{{ t('onboarding.quick_explore') }}</span>
+      </RouterLink>
+      <button type="button" class="command-button command-button--quiet" @click="execute('resume.import-file')">
+        <span i-ri-file-upload-line aria-hidden="true" />
+        <span>{{ t('onboarding.quick_import') }}</span>
+      </button>
+      <button type="button" class="command-button command-button--quiet" @click="app.openAiAssistant({ tab: 'prompt', preset: 'from-text' })">
+        <span i-ri-sparkling-2-line aria-hidden="true" />
+        <span>{{ t('onboarding.quick_ai') }}</span>
+      </button>
+    </div>
   </section>
 </template>
 
@@ -46,5 +65,12 @@ const { t } = useI18n()
   font-size: 26px;
   background: var(--wr-c-brand-surface);
   box-shadow: 0 12px 30px rgb(0 0 0 / 9%);
+}
+
+.resume-empty-state__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
 }
 </style>

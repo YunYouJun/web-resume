@@ -51,13 +51,30 @@ const selectedTemplate = computed({
   },
 })
 
-useHead({
-  title: 'Settings · Web Resume',
+const languageOptions = computed(() => [
+  { label: t('settings.languages.zh_cn'), value: 'zh-CN' },
+  { label: t('settings.languages.en'), value: 'en' },
+])
+
+const templateOptions = computed(() => resumeTemplates.map(template => ({
+  label: t(template.nameKey),
+  value: template.id,
+})))
+
+function detailSelectOptions(key: typeof detailOptions[number]) {
+  return appearanceOptions[key].map(option => ({
+    label: t(`settings.resume.options.${option}`),
+    value: option,
+  }))
+}
+
+useHead(computed(() => ({
+  title: `${t('page_title.settings')} · Web Resume`,
   meta: [{
     name: 'description',
     content: 'Configure Web Resume appearance, language, template, and local profile preferences.',
   }],
-})
+})))
 </script>
 
 <template>
@@ -111,18 +128,15 @@ useHead({
         </div>
 
         <div class="settings-field">
-          <label class="settings-field__copy" for="settings-language">
-            <strong>{{ t('settings.appearance.language') }}</strong>
+          <div class="settings-field__copy">
+            <strong id="settings-language-label">{{ t('settings.appearance.language') }}</strong>
             <span>{{ t('settings.appearance.language_description') }}</span>
-          </label>
-          <select id="settings-language" v-model="locale" class="wr-field-control settings-select">
-            <option value="zh-CN">
-              {{ t('settings.languages.zh_cn') }}
-            </option>
-            <option value="en">
-              {{ t('settings.languages.en') }}
-            </option>
-          </select>
+          </div>
+          <AppSelect
+            v-model="locale"
+            aria-labelledby="settings-language-label"
+            :options="languageOptions"
+          />
         </div>
       </section>
 
@@ -138,15 +152,15 @@ useHead({
         </div>
 
         <div class="settings-field">
-          <label class="settings-field__copy" for="settings-template">
-            <strong>{{ t('settings.resume.template') }}</strong>
+          <div class="settings-field__copy">
+            <strong id="settings-template-label">{{ t('settings.resume.template') }}</strong>
             <span>{{ t('settings.resume.template_description') }}</span>
-          </label>
-          <select id="settings-template" v-model="selectedTemplate" class="wr-field-control settings-select">
-            <option v-for="template in resumeTemplates" :key="template.id" :value="template.id">
-              {{ t(template.nameKey) }}
-            </option>
-          </select>
+          </div>
+          <AppSelect
+            v-model="selectedTemplate"
+            aria-labelledby="settings-template-label"
+            :options="templateOptions"
+          />
         </div>
         <div class="settings-field">
           <div class="settings-field__copy">
@@ -162,14 +176,15 @@ useHead({
           </div>
         </div>
         <div v-for="key in detailOptions" :key="key" class="settings-field">
-          <label class="settings-field__copy" :for="`settings-resume-${key}`">
-            <strong>{{ t(`settings.resume.${key}`) }}</strong>
-          </label>
-          <select :id="`settings-resume-${key}`" class="wr-field-control settings-select" :value="app.resumeAppearance[key]" @change="updateAppearance(key, ($event.target as HTMLSelectElement).value)">
-            <option v-for="option in appearanceOptions[key]" :key="option" :value="option">
-              {{ t(`settings.resume.options.${option}`) }}
-            </option>
-          </select>
+          <div class="settings-field__copy">
+            <strong :id="`settings-resume-${key}-label`">{{ t(`settings.resume.${key}`) }}</strong>
+          </div>
+          <AppSelect
+            :aria-labelledby="`settings-resume-${key}-label`"
+            :model-value="app.resumeAppearance[key]"
+            :options="detailSelectOptions(key)"
+            @update:model-value="(value: string) => updateAppearance(key, value)"
+          />
         </div>
         <div class="settings-field">
           <p class="settings-field__copy">
@@ -336,18 +351,6 @@ useHead({
   }
 }
 
-.settings-select {
-  appearance: none;
-  min-height: 44px;
-  padding-right: 32px;
-  background-image: linear-gradient(45deg, transparent 50%, var(--wr-c-text-muted) 50%), linear-gradient(135deg, var(--wr-c-text-muted) 50%, transparent 50%);
-  background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%;
-  background-size: 5px 5px;
-  background-repeat: no-repeat;
-  width: auto;
-  min-width: 180px;
-}
-
 .settings-segment {
   display: inline-grid;
   grid-template-columns: repeat(3, 1fr);
@@ -419,11 +422,6 @@ useHead({
     flex-direction: column;
     gap: 12px;
     padding: 14px 16px;
-  }
-
-  .settings-select {
-    width: 100%;
-    min-height: 44px;
   }
 
   .settings-segment {

@@ -17,6 +17,7 @@ import {
   DialogTitle,
 } from 'reka-ui'
 import { useResumeCommands } from '~/commands'
+import { formatShortcut, isApplePlatform } from '~/utils/shortcuts'
 
 interface CommandSection {
   commands: ResumeCommand[]
@@ -30,7 +31,12 @@ const { commands, execute, find } = useResumeCommands()
 const { t } = useI18n()
 
 const query = ref('')
+const isApple = ref(false)
 let returnFocus: HTMLElement | null = null
+
+onMounted(() => {
+  isApple.value = isApplePlatform()
+})
 
 const groupOrder: CommandGroup[] = ['start', 'edit', 'view', 'output', 'settings', 'help']
 
@@ -198,7 +204,7 @@ useEventListener('keydown', onGlobalKeydown)
                     <span>{{ command.label }}</span>
                     <small v-if="command.description">{{ command.description }}</small>
                   </span>
-                  <kbd v-if="command.shortcut">{{ command.shortcut }}</kbd>
+                  <kbd v-if="command.shortcut">{{ formatShortcut(command.shortcut, isApple) }}</kbd>
                 </ComboboxItem>
               </ComboboxGroup>
               <p v-if="sections.length === 0" class="command-palette__empty">

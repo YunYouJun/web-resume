@@ -1,17 +1,17 @@
 <script lang="ts" setup>
 import pkg from '~/../package.json'
 
-const { locale } = useI18n()
+const { locale, t } = useI18n()
 const isZh = computed(() => locale.value.startsWith('zh'))
 const issueUrl = `${pkg.repository.url}/issues`
 
-useHead({
-  title: 'Help and Support · Web Resume',
+useHead(computed(() => ({
+  title: `${t('page_title.support')} · Web Resume`,
   meta: [{
     name: 'description',
     content: 'Get help loading YAML resumes, exporting PDFs, using the editor, and reporting Web Resume issues.',
   }],
-})
+})))
 </script>
 
 <template>
@@ -20,15 +20,21 @@ useHead({
     kicker="Support"
     title="帮助与支持"
     intro="从加载 YAML 到导出 PDF，这里汇总最常见的操作和故障排查入口。"
-    updated="适用于 Web Resume 0.3"
+    updated="适用于 Web Resume 0.4"
   >
     <section class="info-page__callout">
       <h2>快速开始</h2>
       <ol>
-        <li>选择“加载简历”，粘贴可访问的 YAML 地址，或先试用内置示例。</li>
-        <li>进入编辑器调整内容，并在简历页检查最终排版。</li>
+        <li>选择“加载简历”粘贴 YAML 地址，直接导入本地 <code>.yml</code> / <code>.json</code> 文件，或先试用内置示例。</li>
+        <li>进入编辑器调整内容（支持拖拽文件、拖拽分栏与预览/编辑切换），可随时导出 YAML 源文件或 Markdown。</li>
         <li>选择“导出 PDF”，在浏览器打印窗口中使用“另存为 PDF”。</li>
       </ol>
+    </section>
+
+    <section>
+      <h2>AI 简历助手与本地体检</h2>
+      <p>点击编辑器中的“AI 助手”可生成带格式约束的脱敏提示词（默认隐藏电话与邮箱），复制到任意 AI 工具优化后再粘贴回“应用输出”，系统会自动校验并支持一键撤销。</p>
+      <p>本地体检会在浏览器端评估格式规范、核心板块、量化亮点与预计篇幅，不上传简历内容。</p>
     </section>
 
     <section>
@@ -61,15 +67,21 @@ useHead({
     kicker="Support"
     title="Help and support"
     intro="Find the common paths from loading YAML to exporting a PDF, plus practical troubleshooting steps."
-    updated="For Web Resume 0.3"
+    updated="For Web Resume 0.4"
   >
     <section class="info-page__callout">
       <h2>Quick start</h2>
       <ol>
-        <li>Choose Load resume and paste an accessible YAML URL, or start with an example.</li>
-        <li>Edit the YAML in the editor and review the final layout on the resume page.</li>
+        <li>Choose Load resume to paste a YAML URL, import a local <code>.yml</code> / <code>.json</code> file, or start with an example.</li>
+        <li>Edit in the editor (supports file drag-and-drop, resizable split panes, and view switching) and export YAML or Markdown anytime.</li>
         <li>Choose Export PDF and select Save as PDF in your browser print dialog.</li>
       </ol>
+    </section>
+
+    <section>
+      <h2>AI Resume Assistant & health check</h2>
+      <p>Open AI Assistant in the editor to generate redacted prompts (phone and email hidden by default) for any AI tool, then paste replies into Apply output for validation and undoable updates.</p>
+      <p>The local health check evaluates format validity, core sections, quantified outcomes, and page length directly in your browser.</p>
     </section>
 
     <section>

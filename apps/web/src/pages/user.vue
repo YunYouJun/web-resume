@@ -8,6 +8,10 @@ const { locale, t } = useI18n()
 const confirmClear = ref(false)
 const newResumeName = ref('')
 
+useHead(computed(() => ({
+  title: `${t('page_title.user')} · Web Resume`,
+})))
+
 function formatBytes(value = 0) {
   if (value < 1024)
     return `${value} B`
@@ -244,7 +248,7 @@ async function runCloudAction(action: () => Promise<unknown>) {
 
 .profile-page__grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
   align-items: start;
   gap: 18px;
 }

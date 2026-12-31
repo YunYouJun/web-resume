@@ -8,10 +8,12 @@ import {
   DialogRoot,
   DialogTitle,
 } from 'reka-ui'
+import { useResumeCommands } from '~/commands'
 import { useCloudStore } from '~/stores/cloud'
 
 const app = useAppStore()
 const cloud = useCloudStore()
+const { execute } = useResumeCommands()
 const input = ref<{ load: () => Promise<boolean> }>()
 const { t } = useI18n()
 
@@ -62,6 +64,16 @@ async function openCloudResume(documentId: string) {
         <p v-if="cloud.errorMessage" class="resume-source-dialog__error" role="alert">
           {{ cloud.errorMessage }}
         </p>
+        <section class="resume-source-dialog__local">
+          <div>
+            <strong>{{ t('resume_source.import_local') }}</strong>
+            <span>{{ t('resume_source.import_local_hint') }}</span>
+          </div>
+          <button type="button" class="command-button command-button--quiet" @click="execute('resume.import-file')">
+            <span i-ri-file-upload-line aria-hidden="true" />
+            <span>{{ t('command.import_file') }}</span>
+          </button>
+        </section>
         <section v-if="cloud.isAuthenticated && cloud.documents.length" class="resume-source-dialog__cloud">
           <header>
             <strong>{{ t('cloud.resumes') }}</strong>
@@ -95,6 +107,35 @@ async function openCloudResume(documentId: string) {
   padding: 9px 11px;
   color: var(--wr-c-danger);
   background: var(--wr-c-danger-soft);
+}
+
+.resume-source-dialog__local {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin-top: 16px;
+  border: 1px dashed var(--wr-c-divider);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--wr-c-bg-soft);
+
+  div {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  strong {
+    font-size: 13px;
+  }
+
+  span {
+    color: var(--wr-c-text-muted);
+    font-size: 12px;
+  }
 }
 
 .resume-source-dialog__cloud {

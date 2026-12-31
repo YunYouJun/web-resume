@@ -62,6 +62,34 @@ export const useCloudStore = defineStore('cloud', () => {
   let savePromise: Promise<void> | undefined
   let saveAgain = false
   let lastSyncedText = ''
+  let bindingGeneration = 0
+  let openRequestGeneration = 0
+
+  function detachActiveDocument() {
+    bindingGeneration += 1
+    openRequestGeneration += 1
+    activeBinding.value = null
+    saveAgain = false
+    lastSyncedText = ''
+  }
+
+  function getBindingSnapshot(): CloudResumeBinding | null {
+    return activeBinding.value ? { ...activeBinding.value } : null
+  }
+
+  function restoreBinding(binding: CloudResumeBinding | null, syncedText?: string) {
+    bindingGeneration += 1
+    openRequestGeneration += 1
+    saveAgain = false
+    if (binding && session.value) {
+      activeBinding.value = { ...binding }
+      lastSyncedText = syncedText ?? ''
+    }
+    else {
+      activeBinding.value = null
+      lastSyncedText = ''
+    }
+  }
 
   const isAuthenticated = computed(() => Boolean(session.value))
   const activeDocument = computed(() => documents.value.find(document => document._id === activeBinding.value?.documentId))
@@ -183,6 +211,9 @@ export const useCloudStore = defineStore('cloud', () => {
     try {
       await cloudRequest('/session', { method: 'DELETE' }, true)
       setSession(undefined)
+      detachActiveDocument()
+      if (app.restoreSnapshot)
+        app.restoreSnapshot.cloudBinding = null
       documents.value = []
       trashedDocuments.value = []
       quota.value = undefined
@@ -220,8 +251,15 @@ export const useCloudStore = defineStore('cloud', () => {
 
   async function openDocument(documentId: string) {
     errorMessage.value = ''
+    const openGen = ++openRequestGeneration
     try {
       const payload = await cloudRequest<{ document: CloudResumeDocument, text: string }>(`/documents/${encodeURIComponent(documentId)}`)
+      if (openGen !== openRequestGeneration)
+        return
+      bindingGeneration += 1
+      saveAgain = false
+      app.restoreSnapshot = undefined
+      editor.cancelPendingLoads()
       activeBinding.value = {
         documentId: payload.document._id,
         name: payload.document.name,
@@ -235,6 +273,8 @@ export const useCloudStore = defineStore('cloud', () => {
       app.showToast({ title: payload.document.name, description: 'Cloud resume loaded' })
     }
     catch (error) {
+      if (openGen !== openRequestGeneration)
+        return
       status.value = 'error'
       errorMessage.value = errorText(error)
       throw error
@@ -253,23 +293,25 @@ export const useCloudStore = defineStore('cloud', () => {
   async function saveCurrentResume(firstSaveName?: string) {
     if (!session.value)
       return
+    if (!firstSaveName && !activeBinding.value)
+      return
     if (savePromise) {
       saveAgain = true
       return savePromise
     }
-    savePromise = performSave(firstSaveName)
+    const generation = bindingGeneration
+    savePromise = performSave(firstSaveName, generation)
       .finally(async () => {
         savePromise = undefined
-        if (saveAgain) {
-          saveAgain = false
-          if (editor.resumeText !== lastSyncedText)
-            await saveCurrentResume()
-        }
+        const shouldSaveAgain = saveAgain
+        saveAgain = false
+        if (shouldSaveAgain && activeBinding.value && editor.resumeText !== lastSyncedText)
+          await saveCurrentResume()
       })
     return savePromise
   }
 
-  async function performSave(firstSaveName?: string) {
+  async function performSave(firstSaveName?: string, generation = bindingGeneration) {
     const currentText = editor.resumeText
     if (!currentText)
       throw new Error('Resume content is empty')
@@ -300,14 +342,16 @@ export const useCloudStore = defineStore('cloud', () => {
       const completed = await cloudRequest<CloudResumeDocument>(`/uploads/${encodeURIComponent(begin.reservationId)}/complete`, {
         method: 'POST',
       }, true)
-      activeBinding.value = {
-        documentId: completed._id,
-        name: completed.name,
-        version: completed.version,
+      if (generation === bindingGeneration) {
+        activeBinding.value = {
+          documentId: completed._id,
+          name: completed.name,
+          version: completed.version,
+        }
+        conflictCreated.value = begin.conflictCreated
+        lastSyncedText = currentText
+        lastSavedAt.value = Date.now()
       }
-      conflictCreated.value = begin.conflictCreated
-      lastSyncedText = currentText
-      lastSavedAt.value = Date.now()
       await loadDocuments()
       status.value = 'ready'
       app.showToast({
@@ -415,8 +459,10 @@ export const useCloudStore = defineStore('cloud', () => {
     config,
     conflictCreated,
     createDocument,
+    detachActiveDocument,
     documents,
     errorMessage,
+    getBindingSnapshot,
     isAuthenticated,
     lastSavedAt,
     loadDocuments,
@@ -425,6 +471,7 @@ export const useCloudStore = defineStore('cloud', () => {
     openDocument,
     quota,
     renameDocument,
+    restoreBinding,
     restoreDocument,
     saveCurrentResume,
     session,

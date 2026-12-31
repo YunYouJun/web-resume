@@ -27,6 +27,8 @@ const imageFileExtension = /\.(?:avif|gif|ico|jpe?g|png|svg|webp)(?:[?#].*)?$/i
  * SVG is handled as a regular image source, including relative and remote URLs.
  */
 export function isImageLogo(logo: string) {
+  if (typeof logo !== 'string')
+    return false
   const source = logo.trim()
 
   return /^(?:https?:)?\/\//i.test(source)
@@ -96,22 +98,36 @@ export async function fetchText(url: string) {
  * @param resumeInfo
  * @param userInfo
  */
-export function overrideResume(resumeInfo: ResumeInfo, userInfo: UserInfo) {
-  if (resumeInfo && resumeInfo.contact && userInfo.name) {
-    if (resumeInfo.basics.name)
-      resumeInfo.basics.name = userInfo.name
+export function overrideResume(resumeInfo: ResumeInfo, userInfo: UserInfo): ResumeInfo {
+  if (!resumeInfo || !resumeInfo.contact || !userInfo.name)
+    return resumeInfo
 
-    if (resumeInfo.contact.phone && userInfo.phone) {
-      resumeInfo.contact.phone.label = userInfo.phone
-      resumeInfo.contact.phone.href = `tel:${userInfo.phone}`
-    }
+  const nextBasics = resumeInfo.basics.name
+    ? { ...resumeInfo.basics, name: userInfo.name }
+    : resumeInfo.basics
+  const nextContact = { ...resumeInfo.contact }
 
-    if (resumeInfo.contact.email && userInfo.email) {
-      resumeInfo.contact.email.label = userInfo.email
-      resumeInfo.contact.email.href = `mailto:${userInfo.email}`
+  if (resumeInfo.contact.phone && userInfo.phone) {
+    nextContact.phone = {
+      ...resumeInfo.contact.phone,
+      href: `tel:${userInfo.phone}`,
+      label: userInfo.phone,
     }
   }
-  return resumeInfo
+
+  if (resumeInfo.contact.email && userInfo.email) {
+    nextContact.email = {
+      ...resumeInfo.contact.email,
+      href: `mailto:${userInfo.email}`,
+      label: userInfo.email,
+    }
+  }
+
+  return {
+    ...resumeInfo,
+    basics: nextBasics,
+    contact: nextContact,
+  }
 }
 
 /**

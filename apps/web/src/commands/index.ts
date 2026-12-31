@@ -5,7 +5,9 @@ import type { ResumeItem } from '~/types'
 import * as yaml from 'js-yaml'
 import { isDark, toggleDark } from '~/composables'
 import { resumeTemplates } from '~/data/resume-catalog'
+import { useCloudStore } from '~/stores/cloud'
 import { resumeExamples } from '~/utils'
+import { resumeToMarkdown } from '~/utils/resume-ai'
 import { createPortableJsonResume } from '~/utils/resume-format'
 import { createResumeContentLink } from '~/utils/resume-share'
 import pkg from '../../package.json'
@@ -20,6 +22,7 @@ export interface ResumeCommands {
 
 export function useResumeCommands(): ResumeCommands {
   const app = useAppStore()
+  const cloud = useCloudStore()
   const editor = useEditorStore()
   const user = useUserStore()
   const router = useRouter()
@@ -68,17 +71,80 @@ export function useResumeCommands(): ResumeCommands {
     }
   }
 
-  function exportPortableResume() {
-    const resumeDocument = createPortableJsonResume(yaml.load(editor.resumeText))
-    const blob = new Blob([`${JSON.stringify(resumeDocument, null, 2)}\n`], { type: 'application/json' })
+  function downloadTextFile(filename: string, content: string, type: string) {
+    const blob = new Blob([content], { type })
     const href = URL.createObjectURL(blob)
-    const name = resumeDocument.basics?.name?.trim().replace(/[^\p{L}\p{N}]+/gu, '-') || 'resume'
     const link = document.createElement('a')
-    link.download = `${name}.resume.json`
+    link.download = filename
     link.href = href
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(href), 0)
+  }
+
+  function safeResumeBaseName() {
+    return editor.resumeJson?.basics.name?.trim().replace(/[^\p{L}\p{N}]+/gu, '-') || 'resume'
+  }
+
+  function exportPortableResume() {
+    const resumeDocument = createPortableJsonResume(yaml.load(editor.resumeText))
+    const name = resumeDocument.basics?.name?.trim().replace(/[^\p{L}\p{N}]+/gu, '-') || 'resume'
+    downloadTextFile(`${name}.resume.json`, `${JSON.stringify(resumeDocument, null, 2)}\n`, 'application/json')
     app.showToast({ title: t('toast.portable_exported') })
+  }
+
+  function exportYamlResume() {
+    if (!editor.resumeText)
+      return
+    downloadTextFile(`${safeResumeBaseName()}.resume.yml`, editor.resumeText, 'application/yaml;charset=utf-8')
+    app.showToast({ title: t('toast.yaml_exported') })
+  }
+
+  function exportMarkdownResume() {
+    if (!editor.resumeJson)
+      return
+    downloadTextFile(`${safeResumeBaseName()}.md`, resumeToMarkdown(editor.resumeJson), 'text/markdown;charset=utf-8')
+    app.showToast({ title: t('toast.markdown_exported') })
+  }
+
+  function triggerLocalFileImport() {
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = '.yml,.yaml,.json,text/yaml,application/x-yaml,application/json'
+    input.style.display = 'none'
+    document.body.appendChild(input)
+    input.addEventListener('change', async () => {
+      const file = input.files?.[0]
+      input.remove()
+      if (!file)
+        return
+      const ok = await editor.importLocalFile(file)
+      if (ok) {
+        app.resumeSourceOpen = false
+        if (route.query.example !== undefined || route.query.url !== undefined) {
+          const nextQuery = { ...route.query }
+          delete nextQuery.example
+          delete nextQuery.url
+          await router.replace({ query: nextQuery })
+        }
+        app.showToast({
+          ...(app.restoreSnapshot
+            ? {
+                actionCommandId: 'resume.undo-restore',
+                actionLabel: t('command.undo'),
+              }
+            : {}),
+          title: t('toast.file_imported', { name: file.name }),
+        })
+      }
+      else {
+        app.showToast({
+          description: editor.lastImportError,
+          title: t('toast.file_import_failed'),
+        })
+      }
+    }, { once: true })
+    input.addEventListener('cancel', () => input.remove(), { once: true })
+    input.click()
   }
 
   async function exportHtmlResume() {
@@ -134,6 +200,16 @@ export function useResumeCommands(): ResumeCommands {
         run: () => {
           app.resumeSourceOpen = true
         },
+      },
+      {
+        enabled: true,
+        group: 'start',
+        icon: 'i-ri-file-upload-line',
+        id: 'resume.import-file',
+        keywords: ['import', 'upload', 'local', 'file', 'yaml', 'json', '导入', '本地', '文件'],
+        label: t('command.import_file'),
+        menu: 'file',
+        run: triggerLocalFileImport,
       },
       {
         enabled: Boolean(app.curResume.url),
@@ -198,6 +274,26 @@ export function useResumeCommands(): ResumeCommands {
         run: exportPortableResume,
       },
       {
+        enabled: Boolean(editor.resumeText),
+        group: 'output',
+        icon: 'i-ri-file-download-line',
+        id: 'resume.export-yaml',
+        keywords: ['yaml', 'yml', 'download', 'save', 'source', '导出', '下载', '源文件'],
+        label: t('command.export_yaml'),
+        menu: 'file',
+        run: exportYamlResume,
+      },
+      {
+        enabled: Boolean(editor.resumeJson),
+        group: 'output',
+        icon: 'i-ri-markdown-line',
+        id: 'resume.export-markdown',
+        keywords: ['markdown', 'md', 'ai', 'llm', 'export', '导出'],
+        label: t('command.export_markdown'),
+        menu: 'file',
+        run: exportMarkdownResume,
+      },
+      {
         enabled: Boolean(app.curResume.url),
         group: 'output',
         icon: 'i-ri-share-forward-line',
@@ -219,12 +315,15 @@ export function useResumeCommands(): ResumeCommands {
         label: t('command.restore_example'),
         menu: 'file',
         run: async () => {
-          app.restoreSnapshot = {
+          const previousSnapshot = {
             baseline: editor.loadedResumeText,
+            cloudBinding: cloud.getBindingSnapshot(),
+            ownerCloudDocumentId: null,
             resume: { ...app.curResume },
             text: editor.resumeText,
           }
           if (await editor.reset()) {
+            app.restoreSnapshot = previousSnapshot
             app.showToast({
               actionCommandId: 'resume.undo-restore',
               actionLabel: t('command.undo'),
@@ -240,14 +339,24 @@ export function useResumeCommands(): ResumeCommands {
         id: 'resume.undo-restore',
         keywords: ['undo', 'restore', '撤销'],
         label: t('command.undo_restore'),
-        palette: false,
+        palette: Boolean(app.restoreSnapshot),
         run: () => {
-          if (!app.restoreSnapshot)
+          const snapshot = app.restoreSnapshot
+          if (!snapshot)
             return
-          app.curResume = { ...app.restoreSnapshot.resume }
-          editor.setResumeText(app.restoreSnapshot.text)
-          editor.setResumeBaseline(app.restoreSnapshot.baseline)
-          editor.codeEditor?.setValue(app.restoreSnapshot.text)
+          const currentCloudId = cloud.activeBinding?.documentId ?? null
+          if (snapshot.ownerCloudDocumentId !== undefined && currentCloudId !== snapshot.ownerCloudDocumentId) {
+            app.restoreSnapshot = undefined
+            return
+          }
+          editor.cancelPendingLoads()
+          cloud.detachActiveDocument()
+          app.curResume = { ...snapshot.resume }
+          editor.setResumeText(snapshot.text)
+          editor.setResumeBaseline(snapshot.baseline)
+          editor.codeEditor?.setValue(snapshot.text)
+          if (snapshot.cloudBinding)
+            cloud.restoreBinding(snapshot.cloudBinding, snapshot.baseline)
           app.restoreSnapshot = undefined
           app.showToast({ title: t('toast.restore_undone') })
         },
@@ -303,11 +412,45 @@ export function useResumeCommands(): ResumeCommands {
       },
       {
         enabled: true,
+        group: 'edit',
+        icon: 'i-ri-sparkling-2-line',
+        id: 'ai.assistant',
+        keywords: ['ai', 'llm', 'prompt', 'polish', 'translate', 'tailor', '润色', '提示词', '助手'],
+        label: t('command.open_ai'),
+        run: () => {
+          app.openAiAssistant({ tab: 'prompt' })
+        },
+      },
+      {
+        enabled: Boolean(editor.resumeText),
+        group: 'edit',
+        icon: 'i-ri-heart-pulse-line',
+        id: 'ai.health',
+        keywords: ['ai', 'health', 'check', 'audit', 'score', '体检', '诊断', '评分'],
+        label: t('command.ai_health'),
+        run: () => {
+          app.openAiAssistant({ tab: 'health' })
+        },
+      },
+      {
+        enabled: true,
+        group: 'edit',
+        icon: 'i-ri-magic-line',
+        id: 'ai.apply',
+        keywords: ['ai', 'paste', 'apply', 'import', '应用', '粘贴'],
+        label: t('command.ai_apply'),
+        run: () => {
+          app.openAiAssistant({ tab: 'apply' })
+        },
+      },
+      {
+        enabled: true,
         group: 'settings',
         icon: isDark.value ? 'i-ri-sun-line' : 'i-ri-moon-line',
         id: 'view.toggle-dark',
         keywords: ['dark', 'light', 'theme', 'appearance', 'mode', '深色', '暗色', '浅色', '主题'],
         label: t('button.toggle_dark'),
+        menu: 'view',
         run: () => {
           toggleDark()
         },
