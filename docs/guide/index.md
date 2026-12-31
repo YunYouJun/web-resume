@@ -209,8 +209,8 @@ logo: /img/project-logo.svg
 
 ### Requirements
 
-- Node.js 22.12 or later
-- pnpm 10 (the repository pins the exact package-manager version)
+- Node.js 24 or later (Node 26 LTS recommended)
+- pnpm 12 (the repository pins the exact package-manager version)
 - Chrome or Chromium for printing and automated PDF export
 
 ### Install and preview
@@ -220,7 +220,6 @@ Create a repository from **Use this template**, or clone this project:
 ```bash
 git clone https://github.com/YunYouJun/web-resume.git
 cd web-resume
-corepack enable
 pnpm install
 pnpm dev
 ```

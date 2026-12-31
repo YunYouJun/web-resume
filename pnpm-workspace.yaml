@@ -6,9 +6,8 @@ packages:
   - docs
 
 overrides:
-  dompurify: 3.4.14
+  vite>sass:peer: ^1.70.0 || ^2.0.0
 
 allowBuilds:
   '@parcel/watcher': true
-  core-js-pure: false
   esbuild: true

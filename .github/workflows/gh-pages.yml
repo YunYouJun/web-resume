@@ -24,7 +24,7 @@ jobs:
       - name: Install
         run: pnpm install
 
-      - run: npm run build
+      - run: pnpm build
 
       - name: Deploy
         uses: peaceiris/actions-gh-pages@v4

@@ -1,6 +1,6 @@
 {
   "nodeVersion": "24.18.0",
-  "installCommand": "npm install --global pnpm@11.25.0 && pnpm install --frozen-lockfile",
+  "installCommand": "npm install --global pnpm@12.31.0 && pnpm install --frozen-lockfile",
   "buildCommand": "VITE_YLF_LOGIN_ENABLED=true VITE_YLF_CLOUD_ENABLED=false pnpm build",
   "outputDirectory": "dist",
   "rewrites": [

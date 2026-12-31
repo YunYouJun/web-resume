@@ -1,6 +1,6 @@
 # EdgeOne Pages 部署
 
-项目 `yunyoujun-web-resume` 关联本仓库 `main` 分支，仓库根目录的 `edgeone.json` 固定 Node 24.18.0、pnpm 11.25.0、安装命令和构建产物目录 `dist`。构建同时包含 Web 应用与 `/docs/` 文档。
+项目 `yunyoujun-web-resume` 关联本仓库 `main` 分支，仓库根目录的 `edgeone.json` 固定 Node 24.18.0（待 EdgeOne Pages 预装 Node 26 后再升级）、pnpm 12.31.0、安装命令和构建产物目录 `dist`。构建同时包含 Web 应用与 `/docs/` 文档。
 
 此前控制台使用 Node 22.11.0；pnpm 11 要求至少 Node 22.13，导致安装阶段失败，线上继续保留旧部署。仅刷新 CDN 缓存无法修复构建失败。
 

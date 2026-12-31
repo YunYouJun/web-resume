@@ -209,8 +209,8 @@ logo: /img/project-logo.svg
 
 ### 环境要求
 
-- Node.js 22.12 或更高版本
-- pnpm 10（仓库已固定具体的包管理器版本）
+- Node.js 24 或更高版本（推荐 Node 26 LTS）
+- pnpm 12（仓库已固定具体的包管理器版本）
 - Chrome 或 Chromium，用于打印和自动导出 PDF
 
 ### 安装与预览
@@ -220,7 +220,6 @@ logo: /img/project-logo.svg
 ```bash
 git clone https://github.com/YunYouJun/web-resume.git
 cd web-resume
-corepack enable
 pnpm install
 pnpm dev
 ```
