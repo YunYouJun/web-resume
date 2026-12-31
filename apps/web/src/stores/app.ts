@@ -9,6 +9,9 @@ import { defaultResumeAppearance, resolveResumeAppearance } from '~/utils/resume
 export const useAppStore = defineStore('app', () => {
   const isPrinting = ref(false)
   const showToolbar = ref(true)
+  const inYunleApp = ref(false)
+  const nativeNavigationActive = ref(false)
+  const hostCapsuleRight = ref(0)
 
   // resume is full screen
   const isFullscreen = ref(false)
@@ -82,9 +85,12 @@ export const useAppStore = defineStore('app', () => {
     commandPaletteOpen,
     editorSplitRatio,
     hasSeenPrintGuide,
+    hostCapsuleRight,
+    inYunleApp,
     isResumeLoading,
     isFullscreen,
     isPrinting,
+    nativeNavigationActive,
     onboardingOpen,
     recentCommandIds,
     restoreSnapshot,

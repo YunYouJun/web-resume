@@ -119,7 +119,7 @@ useEventListener('afterprint', () => {
   left: 0;
   min-height: var(--top-nav-height);
   border-bottom: 1px solid rgb(127 127 127 / 18%);
-  padding: calc(6px + var(--wr-safe-area-top)) max(12px, var(--wr-safe-area-right)) 8px max(12px, var(--wr-safe-area-left));
+  padding: calc(6px + var(--wr-safe-area-top)) max(12px, var(--wr-safe-area-right), var(--wr-host-capsule-right)) 8px max(12px, var(--wr-safe-area-left));
   background: color-mix(in srgb, var(--wr-c-bg), transparent 4%);
   box-shadow: 0 6px 24px rgb(0 0 0 / 8%);
   backdrop-filter: blur(16px);
@@ -216,8 +216,12 @@ useEventListener('afterprint', () => {
 }
 
 @media (max-width: 767px) {
+  :global(html.ylf-native-nav .app-toolbar) {
+    display: none;
+  }
+
   .app-toolbar {
-    padding: calc(8px + var(--wr-safe-area-top)) max(8px, var(--wr-safe-area-right)) 8px max(8px, var(--wr-safe-area-left));
+    padding: calc(8px + var(--wr-safe-area-top)) max(8px, var(--wr-safe-area-right), var(--wr-host-capsule-right)) 8px max(8px, var(--wr-safe-area-left));
   }
 
   .app-toolbar__desktop {

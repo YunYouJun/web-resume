@@ -100,6 +100,8 @@ const settingsItem = computed(() => ({
   color: var(--wr-c-text-muted);
   font-size: 11px;
   text-decoration: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition: background-color 150ms ease, color 150ms ease;
 
   @media (hover: hover) {

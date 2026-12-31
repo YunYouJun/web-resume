@@ -181,12 +181,16 @@ function convert() {
 
 @media (max-width: 640px) {
   .resume-migration-banner {
-    right: 10px;
+    right: max(10px, var(--wr-safe-area-right));
     bottom: calc(var(--bottom-menu-height) + 10px);
-    left: 10px;
+    left: max(10px, var(--wr-safe-area-left));
     justify-content: center;
-  }
 
+    button {
+      min-height: 40px;
+      padding: 6px 12px;
+    }
+  }
 }
 
 @media print {

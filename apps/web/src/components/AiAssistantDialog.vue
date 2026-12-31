@@ -21,6 +21,7 @@ import {
   resumeToMarkdown,
   validateAiResumeOutput,
 } from '~/utils/resume-ai'
+import { copyTextWithHostFallback, triggerHostHaptic } from '~/utils/ylf-host'
 
 const app = useAppStore()
 const cloud = useCloudStore()
@@ -97,11 +98,12 @@ function formatLineDelta(delta: number) {
 }
 
 async function copyText(text: string, toastTitleKey: string) {
-  try {
-    await navigator.clipboard.writeText(text)
+  const copied = await copyTextWithHostFallback(text)
+  if (copied) {
+    void triggerHostHaptic('success')
     app.showToast({ title: t(toastTitleKey) })
   }
-  catch {
+  else {
     app.showToast({ title: t('toast.content_share_failed') })
   }
 }
@@ -188,6 +190,7 @@ async function applyAiOutput() {
 
   editor.cancelPendingLoads()
   editor.applyResumeText(result.yamlText, 'ai-assistant')
+  void triggerHostHaptic('success')
 
   app.showToast({
     actionCommandId: 'resume.undo-restore',
@@ -882,6 +885,10 @@ function openPreset(preset: AiPromptPreset) {
 }
 
 @media (max-width: 767px) {
+  .ai-dialog {
+    width: 100%;
+  }
+
   .ai-tabs__trigger,
   .ai-preset-chip,
   .ai-check__action {

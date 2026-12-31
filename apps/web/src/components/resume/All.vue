@@ -281,6 +281,24 @@ function finishDragging() {
   cursor: grabbing;
 }
 
+@media (hover: none), (max-width: 767px) {
+  .resume-section--editable .resume-section__controls {
+    opacity: 0.92;
+  }
+
+  .resume-section__drag-handle {
+    display: none;
+  }
+
+  .resume-section__control {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    touch-action: manipulation;
+  }
+}
+
 @media print {
   .resume-section--editable {
     border: 0;

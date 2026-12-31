@@ -15,5 +15,5 @@ const app = useAppStore()
     <router-view />
   </main>
 
-  <BottomMenu v-if="!app.isFullscreen" />
+  <BottomMenu v-if="!app.isFullscreen && !app.nativeNavigationActive" />
 </template>

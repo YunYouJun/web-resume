@@ -776,7 +776,7 @@ async function runCloudAction(action: () => Promise<unknown>) {
 
 @media (max-width: 767px) {
   .profile-page {
-    padding: 24px 14px 48px;
+    padding: 24px max(14px, var(--wr-safe-area-right)) 48px max(14px, var(--wr-safe-area-left));
   }
 
   .profile-card {

@@ -164,4 +164,10 @@ async function submit() {
   gap: 8px;
   margin-top: 4px;
 }
+
+@media (max-width: 767px) {
+  .cloud-save-dialog {
+    width: 100%;
+  }
+}
 </style>

@@ -402,7 +402,7 @@ useHead(computed(() => ({
 
 @media (max-width: 767px) {
   .settings-page {
-    padding: 24px 14px 40px;
+    padding: 24px max(14px, var(--wr-safe-area-right)) 40px max(14px, var(--wr-safe-area-left));
   }
 
   .settings-page__header {

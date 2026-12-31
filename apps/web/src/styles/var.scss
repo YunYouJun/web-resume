@@ -4,6 +4,7 @@
   --wr-safe-area-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
   --wr-safe-area-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
   --wr-safe-area-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --wr-host-capsule-right: 0px;
   --wr-tabbar-content-height: 64px;
   --wr-tabbar-padding: 6px;
   --wr-tabbar-item-height: 50px;
@@ -47,6 +48,17 @@
     --wr-control-size: 44px;
     --wr-control-radius: 12px;
     --wr-control-padding-inline: var(--wr-space-3);
+  }
+}
+
+html.ylf-native-nav {
+  --bottom-menu-height: 0px;
+  --side-nav-width: 0px;
+}
+
+@media (max-width: 767px) {
+  html.ylf-native-nav {
+    --top-nav-height: 0px;
   }
 }
 

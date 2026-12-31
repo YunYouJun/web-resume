@@ -512,6 +512,9 @@ toast:
   content_share_failed: 复制失败：请允许剪贴板访问，且 YAML 内容不能超过 48 KiB。较大简历请使用源文件链接分享。
   link_copied: 分享链接已复制
   notification: 通知
+  in_app_file_copied_description: 应用内暂不支持直接下载文件，已将完整文本复制到剪贴板。
+  in_app_file_copied_title: 已复制 {name} 内容
+  in_app_print_content_copied_description: 已复制包含当前简历内容的导出链接。请从右上角“更多”选择“系统浏览器打开”，粘贴链接后即可在 Safari 导出 PDF。
   in_app_print_copied_description: 导出链接已复制。请从右上角“更多”选择“系统浏览器打开”，粘贴链接后再次导出。
   in_app_print_description: 请从右上角“更多”选择“系统浏览器打开”，然后再次导出 PDF。
   in_app_print_title: 请在系统浏览器中导出

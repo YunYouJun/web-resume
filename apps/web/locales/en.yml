@@ -513,6 +513,9 @@ toast:
   content_share_failed: Copy failed. Allow clipboard access and keep YAML below 48 KiB; use a source link for larger resumes.
   link_copied: Share link copied
   notification: Notification
+  in_app_file_copied_description: Direct file download is unavailable in the in-app browser, so the full content was copied to your clipboard.
+  in_app_file_copied_title: Copied {name} content
+  in_app_print_content_copied_description: Copied a self-contained export link with your current resume. Choose “Open in system browser” from the top-right More menu, paste it, and export PDF.
   in_app_print_copied_description: The export link is copied. Choose “Open in system browser” from the top-right More menu, paste the link, and export again.
   in_app_print_description: Choose “Open in system browser” from the top-right More menu, then export the PDF again.
   in_app_print_title: Export in your system browser

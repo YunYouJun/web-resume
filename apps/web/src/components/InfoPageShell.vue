@@ -202,7 +202,7 @@ const { t } = useI18n()
 
 @media (max-width: 767px) {
   .info-page {
-    padding: 28px 18px 56px;
+    padding: 28px max(18px, var(--wr-safe-area-right)) 56px max(18px, var(--wr-safe-area-left));
   }
 
   .info-page__brand {

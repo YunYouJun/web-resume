@@ -1,17 +1,20 @@
 <script setup lang="ts">
 import { useHead } from '@unhead/vue'
 import { isClient, useStorage } from '@vueuse/core'
-import { isDark } from '~/composables'
+import { isDark, useYunLeFunHost } from '~/composables'
 import { useCloudStore } from '~/stores/cloud'
 import { namespace } from '~/utils'
 
 type SupportedLocale = 'en' | 'zh-CN'
 
 const { availableLocales, locale } = useI18n()
+const app = useAppStore()
 const cloud = useCloudStore()
 const route = useRoute()
 const router = useRouter()
 const storedLocale = useStorage<SupportedLocale>(`${namespace}:locale`, 'zh-CN')
+
+useYunLeFunHost()
 
 onMounted(() => {
   void cloud.bootstrap()
@@ -41,6 +44,9 @@ watch(locale, (value) => {
 if (isClient) {
   watchEffect(() => {
     document.documentElement.classList.toggle('dark', isDark.value)
+    document.documentElement.classList.toggle('in-yunle-app', app.inYunleApp)
+    document.documentElement.classList.toggle('ylf-native-nav', app.nativeNavigationActive)
+    document.documentElement.style.setProperty('--wr-host-capsule-right', `${app.hostCapsuleRight}px`)
     const themeColor = document.querySelector('meta[name="theme-color"]')
     if (themeColor)
       themeColor.setAttribute('content', isDark.value ? '#111214' : '#f4f5ef')

@@ -256,6 +256,30 @@ html.dark .resume:not(.resume--paper) {
 @media (max-width: 767px) {
   .resume {
     padding: 20px;
+
+    h1 {
+      font-size: clamp(24px, 7vw, 32px);
+      line-height: 1.2;
+    }
+  }
+
+  .wr-basic-info {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .resume-contact-label {
+    overflow-wrap: anywhere;
+  }
+
+  .resume__identity ul {
+    padding-left: 0;
+    gap: 6px 12px;
+
+    li {
+      margin: 0;
+      max-width: 100%;
+    }
   }
 
   .resume--sidebar {
@@ -400,6 +424,18 @@ html.dark .resume:not(.resume--paper) {
 .resume[data-photo='circle'] .resume-photo {
   height: 88px;
   border-radius: 50%;
+}
+
+@media (max-width: 420px) {
+  .resume-photo {
+    width: 68px;
+    height: 80px;
+  }
+
+  .resume[data-photo='circle'] .resume-photo {
+    width: 68px;
+    height: 68px;
+  }
 }
 
 @media print {

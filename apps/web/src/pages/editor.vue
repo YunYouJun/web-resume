@@ -15,6 +15,7 @@ import {
   resolveResumeAppearance,
   resumePalettes,
 } from '~/utils/resume-appearance'
+import { triggerHostHaptic } from '~/utils/ylf-host'
 
 type EditorViewMode = 'split' | 'preview' | 'code'
 
@@ -73,8 +74,20 @@ function detachCloud() {
   app.showToast({ title: t('cloud.toast_detached') })
 }
 
+function handleReorder(order: Parameters<typeof editorStore.reorderSections>[0]) {
+  editorStore.reorderSections(order)
+  void triggerHostHaptic('light')
+}
+
 const isFullscreen = toRef(app, 'isFullscreen')
 const viewMode = ref<EditorViewMode>('split')
+
+function setViewMode(mode: EditorViewMode) {
+  if (viewMode.value === mode)
+    return
+  viewMode.value = mode
+  void triggerHostHaptic('light')
+}
 const splitContainer = ref<HTMLElement | null>(null)
 const isResizing = ref(false)
 const fileDragDepth = ref(0)
@@ -263,7 +276,7 @@ async function onFileDrop(event: DragEvent) {
           class="editor-bar__segment"
           :class="{ 'is-active': viewMode === 'split' }"
           :aria-pressed="viewMode === 'split'"
-          @click="viewMode = 'split'"
+          @click="setViewMode('split')"
         >
           <span i-ri-layout-column-line aria-hidden="true" />
           <span>{{ t('editor.view_split') }}</span>
@@ -273,7 +286,7 @@ async function onFileDrop(event: DragEvent) {
           class="editor-bar__segment"
           :class="{ 'is-active': viewMode === 'preview' }"
           :aria-pressed="viewMode === 'preview'"
-          @click="viewMode = 'preview'"
+          @click="setViewMode('preview')"
         >
           <span i-ri-eye-line aria-hidden="true" />
           <span>{{ t('editor.view_preview') }}</span>
@@ -283,7 +296,7 @@ async function onFileDrop(event: DragEvent) {
           class="editor-bar__segment"
           :class="{ 'is-active': viewMode === 'code' }"
           :aria-pressed="viewMode === 'code'"
-          @click="viewMode = 'code'"
+          @click="setViewMode('code')"
         >
           <span i-ri-code-s-slash-line aria-hidden="true" />
           <span>{{ t('editor.view_code') }}</span>
@@ -515,7 +528,7 @@ async function onFileDrop(event: DragEvent) {
             editable
             :resume="editorStore.resumeJson"
             :template-id="app.resumeTemplateId"
-            @reorder="editorStore.reorderSections"
+            @reorder="handleReorder"
           />
           <div v-else-if="editorStore.resumeText" class="editor-error-card" role="alert">
             <div class="editor-error-card__head">
@@ -603,7 +616,7 @@ async function onFileDrop(event: DragEvent) {
         editable
         :resume="editorStore.resumeJson"
         :template-id="app.resumeTemplateId"
-        @reorder="editorStore.reorderSections"
+        @reorder="handleReorder"
       />
     </div>
 
@@ -640,9 +653,10 @@ async function onFileDrop(event: DragEvent) {
   justify-content: space-between;
   gap: 8px;
   border-bottom: 1px solid var(--wr-c-divider);
-  padding: 0 10px;
+  padding: 0 max(10px, var(--wr-safe-area-right)) 0 max(10px, var(--wr-safe-area-left));
   background: var(--wr-c-bg);
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
 
   &::-webkit-scrollbar {
@@ -676,6 +690,8 @@ async function onFileDrop(event: DragEvent) {
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 
   &:hover:not(.is-active) {
     color: var(--wr-c-text);
@@ -718,6 +734,8 @@ async function onFileDrop(event: DragEvent) {
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 
   &:hover:not(:disabled) {
     background: var(--wr-c-hover);
@@ -871,6 +889,7 @@ async function onFileDrop(event: DragEvent) {
   z-index: 101;
   width: 100%;
   min-height: 100dvh;
+  padding: var(--wr-safe-area-top) var(--wr-safe-area-right) var(--wr-safe-area-bottom) var(--wr-safe-area-left);
   background: var(--wr-c-resume-bg);
 }
 
@@ -913,6 +932,8 @@ async function onFileDrop(event: DragEvent) {
 
 .editor-fullscreen-button--fixed {
   position: fixed;
+  top: calc(10px + var(--wr-safe-area-top));
+  right: max(10px, var(--wr-safe-area-right));
 }
 
 .editor-error-card {
@@ -1184,14 +1205,16 @@ async function onFileDrop(event: DragEvent) {
   }
 }
 
+@media (max-width: 767px) {
+  .editor-bar__segment,
+  .editor-bar__btn {
+    min-height: 40px;
+  }
+}
+
 @media (max-width: 639px) {
   .editor-page {
     --editor-bar-height: 50px;
-  }
-
-  .editor-bar__segment,
-  .editor-bar__btn {
-    min-height: 38px;
   }
 
   .preview-container {

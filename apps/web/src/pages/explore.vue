@@ -592,9 +592,15 @@ onMounted(() => {
   }
 }
 
+@media (max-width: 767px) {
+  .template-market-replace-dialog {
+    width: 100%;
+  }
+}
+
 @media (max-width: 600px) {
   .template-market {
-    padding: 28px 16px calc(36px + var(--wr-safe-area-bottom));
+    padding: 28px max(16px, var(--wr-safe-area-right)) calc(36px + var(--wr-safe-area-bottom)) max(16px, var(--wr-safe-area-left));
   }
 
   .template-market__intro {

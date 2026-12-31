@@ -111,9 +111,16 @@ async function runAction() {
 
 @media (max-width: 767px) {
   .app-toast-viewport {
-    right: 12px;
+    right: max(12px, var(--wr-safe-area-right));
     bottom: calc(var(--bottom-menu-height) + 12px);
-    width: calc(100vw - 24px);
+    left: max(12px, var(--wr-safe-area-left));
+    width: auto;
+  }
+
+  .app-toast__action,
+  .app-toast__close {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 

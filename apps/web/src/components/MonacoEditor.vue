@@ -12,6 +12,39 @@ const editorStore = useEditorStore()
 const container = ref<HTMLElement | null>(null)
 let disposed = false
 let editorInstance: m.editor.IStandaloneCodeEditor | null = null
+let mediaQuery: MediaQueryList | null = null
+
+function mobileEditorOptions(compact: boolean): m.editor.IEditorOptions {
+  if (compact) {
+    return {
+      folding: false,
+      fontSize: 14,
+      glyphMargin: false,
+      lineDecorationsWidth: 4,
+      lineNumbersMinChars: 3,
+      minimap: { enabled: false },
+      scrollBeyondLastLine: false,
+    }
+  }
+  return {
+    folding: true,
+    fontSize: 14,
+    glyphMargin: true,
+    lineDecorationsWidth: 10,
+    lineNumbersMinChars: 5,
+    minimap: { enabled: true },
+    scrollBeyondLastLine: true,
+  }
+}
+
+function onViewportResize() {
+  editorInstance?.layout()
+}
+
+function onMediaChange(event: MediaQueryListEvent) {
+  editorInstance?.updateOptions(mobileEditorOptions(event.matches))
+  editorInstance?.layout()
+}
 
 watch(isDark, (val) => {
   if (isClient)
@@ -38,7 +71,9 @@ async function start() {
   if (disposed || !container.value || editorStore.codeEditor)
     return
 
+  mediaQuery = window.matchMedia('(max-width: 767px)')
   const created = monaco.editor.create(container.value, {
+    ...mobileEditorOptions(mediaQuery.matches),
     language: 'yaml',
     theme: isDark.value ? 'vs-dark' : 'vs',
     wordWrap: 'on',
@@ -54,6 +89,8 @@ async function start() {
   editorInstance = created
   editorStore.setEditor(created)
   monaco.editor.setTheme(isDark.value ? 'vs-dark' : 'vs')
+  mediaQuery.addEventListener('change', onMediaChange)
+  window.visualViewport?.addEventListener('resize', onViewportResize)
 
   created.onDidChangeModelContent(() => {
     editorStore.setResumeText(created.getValue())
@@ -66,6 +103,9 @@ onMounted(() => {
 
 onUnmounted(() => {
   disposed = true
+  mediaQuery?.removeEventListener('change', onMediaChange)
+  mediaQuery = null
+  window.visualViewport?.removeEventListener('resize', onViewportResize)
   const active = editorInstance || editorStore.codeEditor
   active?.getModel()?.dispose()
   active?.dispose()

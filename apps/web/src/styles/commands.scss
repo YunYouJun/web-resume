@@ -14,6 +14,8 @@
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 
   @media (hover: hover) {

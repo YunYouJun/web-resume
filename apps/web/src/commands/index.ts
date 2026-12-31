@@ -10,6 +10,7 @@ import { resumeExamples } from '~/utils'
 import { resumeToMarkdown } from '~/utils/resume-ai'
 import { createPortableJsonResume } from '~/utils/resume-format'
 import { createResumeContentLink } from '~/utils/resume-share'
+import { copyTextWithHostFallback, isInYunLeFunApp, triggerHostHaptic } from '~/utils/ylf-host'
 import pkg from '../../package.json'
 
 export * from './types'
@@ -34,25 +35,36 @@ export function useResumeCommands(): ResumeCommands {
   }
 
   function isYunLeFunAppBrowser() {
-    return window.ylf?.inYunleApp === true
+    return isInYunLeFunApp()
   }
 
   async function exportResume() {
     if (isYunLeFunAppBrowser()) {
       let copied = false
-      try {
-        await navigator.clipboard.writeText(window.location.href)
-        copied = true
+      let copiedContentLink = false
+      if (app.curResume.url && !editor.isResumeDirty) {
+        copied = await copyTextWithHostFallback(window.location.href)
       }
-      catch {
-        // Clipboard access may be unavailable in older host versions. The
-        // native title-bar menu still provides the system-browser action.
+      else {
+        try {
+          const link = createResumeContentLink(editor.resumeText, window.location.origin, app.resumeTemplateId, app.resumeAppearance)
+          copied = await copyTextWithHostFallback(link)
+          copiedContentLink = copied
+        }
+        catch {
+          copied = await copyTextWithHostFallback(window.location.href)
+        }
       }
 
+      if (copied)
+        void triggerHostHaptic('success')
+
       app.showToast({
-        description: t(copied
-          ? 'toast.in_app_print_copied_description'
-          : 'toast.in_app_print_description'),
+        description: t(copiedContentLink
+          ? 'toast.in_app_print_content_copied_description'
+          : copied
+            ? 'toast.in_app_print_copied_description'
+            : 'toast.in_app_print_description'),
         title: t('toast.in_app_print_title'),
       })
       return
@@ -71,7 +83,31 @@ export function useResumeCommands(): ResumeCommands {
     }
   }
 
-  function downloadTextFile(filename: string, content: string, type: string) {
+  async function downloadTextFile(filename: string, content: string, type: string): Promise<'copied' | 'downloaded' | 'failed' | 'shared'> {
+    if (isYunLeFunAppBrowser()) {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function' && typeof File === 'function') {
+        try {
+          const file = new File([content], filename, { type })
+          if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: filename })
+            void triggerHostHaptic('success')
+            return 'shared'
+          }
+        }
+        catch (error) {
+          if (error instanceof DOMException && error.name === 'AbortError')
+            return 'shared'
+          // Fall through to clipboard fallback when Web Share is unavailable or denied.
+        }
+      }
+      const copied = await copyTextWithHostFallback(content)
+      if (copied) {
+        void triggerHostHaptic('success')
+        return 'copied'
+      }
+      return 'failed'
+    }
+
     const blob = new Blob([content], { type })
     const href = URL.createObjectURL(blob)
     const link = document.createElement('a')
@@ -79,31 +115,50 @@ export function useResumeCommands(): ResumeCommands {
     link.href = href
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(href), 0)
+    return 'downloaded'
+  }
+
+  function notifyExportOutcome(outcome: 'copied' | 'downloaded' | 'failed' | 'shared', filename: string, successTitleKey: string) {
+    if (outcome === 'downloaded') {
+      app.showToast({ title: t(successTitleKey) })
+    }
+    else if (outcome === 'copied') {
+      app.showToast({
+        description: t('toast.in_app_file_copied_description'),
+        title: t('toast.in_app_file_copied_title', { name: filename }),
+      })
+    }
+    else if (outcome === 'failed') {
+      app.showToast({ title: t('toast.content_share_failed') })
+    }
   }
 
   function safeResumeBaseName() {
     return editor.resumeJson?.basics.name?.trim().replace(/[^\p{L}\p{N}]+/gu, '-') || 'resume'
   }
 
-  function exportPortableResume() {
+  async function exportPortableResume() {
     const resumeDocument = createPortableJsonResume(yaml.load(editor.resumeText))
     const name = resumeDocument.basics?.name?.trim().replace(/[^\p{L}\p{N}]+/gu, '-') || 'resume'
-    downloadTextFile(`${name}.resume.json`, `${JSON.stringify(resumeDocument, null, 2)}\n`, 'application/json')
-    app.showToast({ title: t('toast.portable_exported') })
+    const filename = `${name}.resume.json`
+    const outcome = await downloadTextFile(filename, `${JSON.stringify(resumeDocument, null, 2)}\n`, 'application/json')
+    notifyExportOutcome(outcome, filename, 'toast.portable_exported')
   }
 
-  function exportYamlResume() {
+  async function exportYamlResume() {
     if (!editor.resumeText)
       return
-    downloadTextFile(`${safeResumeBaseName()}.resume.yml`, editor.resumeText, 'application/yaml;charset=utf-8')
-    app.showToast({ title: t('toast.yaml_exported') })
+    const filename = `${safeResumeBaseName()}.resume.yml`
+    const outcome = await downloadTextFile(filename, editor.resumeText, 'application/yaml;charset=utf-8')
+    notifyExportOutcome(outcome, filename, 'toast.yaml_exported')
   }
 
-  function exportMarkdownResume() {
+  async function exportMarkdownResume() {
     if (!editor.resumeJson)
       return
-    downloadTextFile(`${safeResumeBaseName()}.md`, resumeToMarkdown(editor.resumeJson), 'text/markdown;charset=utf-8')
-    app.showToast({ title: t('toast.markdown_exported') })
+    const filename = `${safeResumeBaseName()}.md`
+    const outcome = await downloadTextFile(filename, resumeToMarkdown(editor.resumeJson), 'text/markdown;charset=utf-8')
+    notifyExportOutcome(outcome, filename, 'toast.markdown_exported')
   }
 
   function triggerLocalFileImport() {
@@ -119,6 +174,7 @@ export function useResumeCommands(): ResumeCommands {
         return
       const ok = await editor.importLocalFile(file)
       if (ok) {
+        void triggerHostHaptic('success')
         app.resumeSourceOpen = false
         if (route.query.example !== undefined || route.query.url !== undefined) {
           const nextQuery = { ...route.query }
@@ -153,12 +209,17 @@ export function useResumeCommands(): ResumeCommands {
       return
     const { createResumeHtml } = await import('~/utils/resume-html')
     const name = editor.resumeJson?.basics.name || 'resume'
-    const href = URL.createObjectURL(new Blob([createResumeHtml(resume, name)], { type: 'text/html;charset=utf-8' }))
-    const link = document.createElement('a')
-    link.href = href
-    link.download = `${name.replace(/[^\p{L}\p{N}]+/gu, '-')}.html`
-    link.click()
-    window.setTimeout(() => URL.revokeObjectURL(href), 0)
+    const filename = `${name.replace(/[^\p{L}\p{N}]+/gu, '-')}.html`
+    const outcome = await downloadTextFile(filename, createResumeHtml(resume, name), 'text/html;charset=utf-8')
+    if (outcome === 'copied') {
+      app.showToast({
+        description: t('toast.in_app_file_copied_description'),
+        title: t('toast.in_app_file_copied_title', { name: filename }),
+      })
+    }
+    else if (outcome === 'failed') {
+      app.showToast({ title: t('toast.content_share_failed') })
+    }
   }
 
   function toggleLocale() {
@@ -254,7 +315,10 @@ export function useResumeCommands(): ResumeCommands {
         run: async () => {
           try {
             const link = createResumeContentLink(editor.resumeText, window.location.origin, app.resumeTemplateId, app.resumeAppearance)
-            await navigator.clipboard.writeText(link)
+            const copied = await copyTextWithHostFallback(link)
+            if (!copied)
+              throw new Error('copy failed')
+            void triggerHostHaptic('success')
             app.showToast({ title: t('toast.link_copied'), description: t('command.share_content_description') })
           }
           catch {
@@ -302,8 +366,14 @@ export function useResumeCommands(): ResumeCommands {
         label: t('command.copy_share_link'),
         menu: 'file',
         run: async () => {
-          await navigator.clipboard.writeText(app.copiedResumeUrl)
-          app.showToast({ title: t('toast.link_copied') })
+          const copied = await copyTextWithHostFallback(app.copiedResumeUrl)
+          if (copied) {
+            void triggerHostHaptic('success')
+            app.showToast({ title: t('toast.link_copied') })
+          }
+          else {
+            app.showToast({ title: t('toast.content_share_failed') })
+          }
         },
       },
       {
