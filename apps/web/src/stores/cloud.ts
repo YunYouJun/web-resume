@@ -11,10 +11,10 @@ import { namespace } from '~/utils'
 import {
   beginWebResumeLogin,
   cloudAccountProfile,
-  consumeWebResumeLogin,
+  completeWebResumeAuthCallback,
+  fetchWebResumeSession,
   getWebResumeCloudConfig,
   readApiMessage,
-  readCloudSession,
   restoreCloudAccountProfile,
 } from '~/utils/cloud-account'
 
@@ -79,11 +79,13 @@ export const useCloudStore = defineStore('cloud', () => {
   async function bootstrap() {
     if (!config.loginEnabled || initialized)
       return
+    if (typeof window !== 'undefined' && window.location.pathname === '/auth/callback')
+      return
     initialized = true
     status.value = 'loading'
     errorMessage.value = ''
     try {
-      setSession(await consumeWebResumeLogin(config) ?? await fetchSession())
+      setSession(await fetchWebResumeSession(config.apiBase))
       if (!session.value) {
         status.value = 'anonymous'
         return
@@ -99,16 +101,29 @@ export const useCloudStore = defineStore('cloud', () => {
     }
   }
 
-  async function login() {
+  async function login(returnTo?: unknown) {
     if (!config.loginEnabled)
       return
+    const targetReturnTo = typeof returnTo === 'string' && returnTo.startsWith('/')
+      ? returnTo
+      : (typeof window !== 'undefined' && window.location.pathname !== '/auth/callback'
+          ? `${window.location.pathname}${window.location.search}`
+          : '/user')
     status.value = 'loading'
     errorMessage.value = ''
     try {
-      const nextSession = await beginWebResumeLogin(config)
-      if (!nextSession)
+      const result = await beginWebResumeLogin(config, {
+        returnTo: targetReturnTo,
+        verifySession: () => fetchWebResumeSession(config.apiBase),
+      })
+      if (result.status === 'redirecting')
         return
-      setSession(nextSession)
+      if (result.status === 'cancelled') {
+        status.value = session.value ? 'ready' : 'anonymous'
+        return
+      }
+      setSession(result.session)
+      initialized = true
       await refreshCsrf()
       if (config.enabled)
         await loadDocuments()
@@ -117,6 +132,47 @@ export const useCloudStore = defineStore('cloud', () => {
     catch (error) {
       status.value = 'error'
       errorMessage.value = errorText(error)
+    }
+  }
+
+  async function completeLoginCallback(search?: string): Promise<{ cancelled?: boolean, ok: boolean, returnTo: string }> {
+    if (!config.loginEnabled)
+      return { ok: false, returnTo: '/user' }
+    status.value = 'loading'
+    errorMessage.value = ''
+    try {
+      const result = await completeWebResumeAuthCallback(config, search)
+      if (result.status === 'ignored') {
+        setSession(await fetchWebResumeSession(config.apiBase))
+        initialized = true
+        if (!session.value) {
+          status.value = 'anonymous'
+          return { ok: false, returnTo: '/user' }
+        }
+        await refreshCsrf()
+        if (config.enabled)
+          await loadDocuments()
+        status.value = 'ready'
+        return { ok: true, returnTo: '/user' }
+      }
+      if (result.status === 'cancelled') {
+        initialized = true
+        status.value = session.value ? 'ready' : 'anonymous'
+        return { cancelled: true, ok: false, returnTo: result.returnTo }
+      }
+      setSession(result.session)
+      initialized = true
+      await refreshCsrf()
+      if (config.enabled)
+        await loadDocuments()
+      status.value = 'ready'
+      return { ok: true, returnTo: result.returnTo }
+    }
+    catch (error) {
+      initialized = true
+      status.value = 'error'
+      errorMessage.value = errorText(error)
+      return { ok: false, returnTo: '/user' }
     }
   }
 
@@ -319,19 +375,6 @@ export const useCloudStore = defineStore('cloud', () => {
     window.location.reload()
   }
 
-  async function fetchSession() {
-    const response = await fetch(`${config.apiBase}/session`, {
-      credentials: 'include',
-      headers: { accept: 'application/json' },
-    })
-    if (response.status === 401)
-      return undefined
-    const payload: unknown = await response.json().catch(() => null)
-    if (!response.ok)
-      throw new Error(readApiMessage(payload) || 'Unable to restore cloud session')
-    return readCloudSession(payload)
-  }
-
   async function refreshCsrf() {
     const payload = await cloudRequest<{ csrfToken: string }>('/session/csrf')
     if (!payload.csrfToken)
@@ -368,6 +411,7 @@ export const useCloudStore = defineStore('cloud', () => {
     activeDocument,
     bootstrap,
     clearDeviceData,
+    completeLoginCallback,
     config,
     conflictCreated,
     createDocument,

@@ -1,122 +1,149 @@
-import type {
-  SsoAuthorizationResult,
-  SsoIdentityAdoptionAuth,
-} from '@yunlefun/sso/browser'
 import type { CloudSession } from '~/types'
-import { consumeSsoRedirect, startSsoRedirect } from '@yunlefun/sso'
-import {
-  adoptSsoIdentityProof,
-  requestHostSsoAuthorization,
-  SsoIdentityAdoptionError,
-} from '@yunlefun/sso/browser'
+import { consumeAuthCallback, startAuthLogin } from '@yunlefun/auth/client'
+import { createHostLogin } from '@yunlefun/auth/host'
+import { YLF_AUTH_ORIGIN, YLF_PLATFORM_API_RESOURCE } from '@yunlefun/auth/protocol'
 
-interface SimpleStorage {
-  getItem: (key: string) => Promise<string | null>
-  getItemSync: (key: string) => string | null
-  removeItem: (key: string) => Promise<void>
-  removeItemSync: (key: string) => void
-  setItem: (key: string, value: string) => Promise<void>
-  setItemSync: (key: string, value: string) => void
-}
-
-interface TransientAuth {
-  auth: SsoIdentityAdoptionAuth & { signOut: () => Promise<unknown> }
-}
+export const WEB_RESUME_OIDC_STORAGE_KEY = 'ylf_web_resume_oidc_tx_v1'
+export const WEB_RESUME_OIDC_SCOPES = 'openid profile email'
 
 export interface WebResumeCloudConfig {
   apiBase: string
-  cloudbaseEnvId: string
+  authClientId: string
+  authOrigin: string
+  authRedirectUri: string
+  authResource: string
   enabled: boolean
   loginEnabled: boolean
-  ssoClientId: string
-  ssoExchangeUrl: string
-  ssoOrigin: string
-  ssoRedirectUri: string
 }
 
-const DEFAULT_CLOUDBASE_ENV_ID = 'yunlefun-8g7ybcxc7345c490'
-const DEFAULT_SSO_ORIGIN = 'https://www.yunle.fun'
-const DEFAULT_SSO_EXCHANGE_URL = 'https://api.yunle.fun/sso-ticket'
+export type WebResumeLoginStartResult
+  = | { status: 'authenticated', session: CloudSession }
+    | { status: 'redirecting' }
+    | { status: 'cancelled' }
+
+export type WebResumeAuthCallbackResult
+  = | { status: 'authenticated', session: CloudSession, returnTo: string }
+    | { status: 'cancelled', returnTo: string }
+    | { status: 'ignored' }
 
 export function isSupportedWebResumeOrigin(origin: string): boolean {
   return origin === 'https://resume.yunle.fun'
     || origin === 'https://resume.yunle.localhost:3455'
 }
 
+export function resolveWebResumeAuthIssuer(authOrigin: string): string {
+  return new URL('/api/auth', authOrigin).href
+}
+
 export function getWebResumeCloudConfig(): WebResumeCloudConfig {
   const origin = typeof window === 'undefined' ? '' : window.location.origin
   return {
     apiBase: String(import.meta.env.VITE_YLF_CLOUD_API_BASE || '/api').replace(/\/$/, ''),
-    cloudbaseEnvId: import.meta.env.VITE_YLF_CLOUDBASE_ENV_ID || DEFAULT_CLOUDBASE_ENV_ID,
+    authClientId: import.meta.env.VITE_YLF_AUTH_CLIENT_ID || 'web-resume-web',
+    authOrigin: String(import.meta.env.VITE_YLF_AUTH_ORIGIN || YLF_AUTH_ORIGIN).replace(/\/+$/, ''),
+    authRedirectUri: `${origin}/auth/callback`,
+    authResource: import.meta.env.VITE_YLF_AUTH_RESOURCE || YLF_PLATFORM_API_RESOURCE,
     enabled: import.meta.env.VITE_YLF_CLOUD_ENABLED === 'true' && isSupportedWebResumeOrigin(origin),
     loginEnabled: (import.meta.env.VITE_YLF_LOGIN_ENABLED ?? import.meta.env.VITE_YLF_CLOUD_ENABLED) === 'true' && isSupportedWebResumeOrigin(origin),
-    ssoClientId: import.meta.env.VITE_YLF_SSO_CLIENT_ID || 'web-resume-web',
-    ssoExchangeUrl: import.meta.env.VITE_YLF_SSO_EXCHANGE_URL || DEFAULT_SSO_EXCHANGE_URL,
-    ssoOrigin: import.meta.env.VITE_YLF_SSO_ORIGIN || DEFAULT_SSO_ORIGIN,
-    ssoRedirectUri: `${origin}/user`,
   }
 }
 
-export async function beginWebResumeLogin(config: WebResumeCloudConfig): Promise<CloudSession | undefined> {
-  const authorization = await requestHostSsoAuthorization({
-    clientId: config.ssoClientId,
-    prompt: 'consent',
-    redirectUri: config.ssoRedirectUri,
-    scope: ['identity:bootstrap'],
-    ssoOrigin: config.ssoOrigin,
+export async function fetchWebResumeSession(apiBase: string): Promise<CloudSession | undefined> {
+  const response = await fetch(`${apiBase}/session`, {
+    credentials: 'include',
+    headers: { accept: 'application/json' },
   })
-  if (authorization)
-    return exchangeWebResumeAuthorization(authorization, config)
-
-  await startSsoRedirect({
-    clientId: config.ssoClientId,
-    prompt: 'select_account',
-    redirectUri: config.ssoRedirectUri,
-    scope: ['identity:bootstrap'],
-    ssoOrigin: config.ssoOrigin,
-  })
-  return undefined
-}
-
-export async function consumeWebResumeLogin(config: WebResumeCloudConfig): Promise<CloudSession | undefined> {
-  const authorization = consumeSsoRedirect()
-  if (!authorization)
+  if (response.status === 401)
     return undefined
-  if (!authorization.ok)
-    throw new Error(`YunLeFun login failed: ${authorization.reason}`)
-  return exchangeWebResumeAuthorization(authorization, config)
+  const payload: unknown = await response.json().catch(() => null)
+  if (!response.ok)
+    throw new Error(readApiMessage(payload) || 'Unable to restore cloud session')
+  return readCloudSession(payload)
 }
 
-export async function exchangeWebResumeAuthorization(
-  authorization: SsoAuthorizationResult,
+export async function beginWebResumeLogin(
   config: WebResumeCloudConfig,
-): Promise<CloudSession> {
-  const { auth } = await createTransientAuth(config.cloudbaseEnvId)
-  try {
-    const proof = await adoptSsoIdentityProof(auth, authorization, {
-      exchangeUrl: config.ssoExchangeUrl,
-    })
-    const response = await fetch(`${config.apiBase}/session/login`, {
-      body: JSON.stringify(proof),
-      credentials: 'include',
-      headers: { 'content-type': 'application/json' },
-      method: 'POST',
-    })
-    const payload: unknown = await response.json().catch(() => null)
-    if (!response.ok)
-      throw new Error(readApiMessage(payload) || 'Web Resume session exchange failed')
-    const session = readCloudSession(payload)
-    if (!session)
-      throw new Error('Web Resume session exchange returned invalid data')
-    return session
+  options: {
+    returnTo?: string
+    verifySession?: () => Promise<CloudSession | undefined>
+  } = {},
+): Promise<WebResumeLoginStartResult> {
+  let hostSession: CloudSession | undefined
+  const hostLogin = createHostLogin({
+    verifySession: async () => {
+      hostSession = await (options.verifySession?.() ?? fetchWebResumeSession(config.apiBase))
+      return Boolean(hostSession)
+    },
+  })
+  const hostStatus = await hostLogin.login()
+  if (hostStatus === 'ok' && hostSession)
+    return { status: 'authenticated', session: hostSession }
+  if (hostStatus === 'cancelled')
+    return { status: 'cancelled' }
+  if (hostStatus === 'phone_verification_required')
+    throw new Error('A verified YunLeFun phone number is required')
+  if (hostStatus !== 'unsupported')
+    throw new Error('YunLeFun host authorization did not complete')
+
+  await startAuthLogin({
+    blockedReturnPaths: ['/auth/callback'],
+    clientId: config.authClientId,
+    issuer: resolveWebResumeAuthIssuer(config.authOrigin),
+    redirectUri: config.authRedirectUri,
+    resource: config.authResource,
+    returnTo: options.returnTo ?? '/user',
+    scope: WEB_RESUME_OIDC_SCOPES,
+    storageKey: WEB_RESUME_OIDC_STORAGE_KEY,
+  })
+  return { status: 'redirecting' }
+}
+
+export async function completeWebResumeAuthCallback(
+  config: WebResumeCloudConfig,
+  search?: string,
+): Promise<WebResumeAuthCallbackResult> {
+  const expectedIssuer = resolveWebResumeAuthIssuer(config.authOrigin)
+  const consumed = consumeAuthCallback({
+    expectedIssuer,
+    search,
+    storageKey: WEB_RESUME_OIDC_STORAGE_KEY,
+  })
+  if (!consumed)
+    return { status: 'ignored' }
+  if (!consumed.ok) {
+    if (consumed.error === 'access_denied')
+      return { status: 'cancelled', returnTo: consumed.returnTo || '/user' }
+    throw new Error(consumed.errorDescription || `YunLeFun login failed: ${consumed.error}`)
   }
-  catch (error) {
-    if (error instanceof SsoIdentityAdoptionError && error.reason === 'phone_verification_required')
-      throw new Error('A verified YunLeFun phone number is required')
-    throw error
+  if (
+    consumed.clientId !== config.authClientId
+    || consumed.redirectUri !== config.authRedirectUri
+    || consumed.resource !== config.authResource
+    || consumed.issuer !== expectedIssuer
+  ) {
+    throw new Error('YunLeFun login configuration changed; please sign in again')
   }
-  finally {
-    await auth.signOut().catch(() => undefined)
+
+  const response = await fetch(`${config.apiBase}/session/login`, {
+    body: JSON.stringify({
+      code: consumed.code,
+      codeVerifier: consumed.codeVerifier,
+      redirectUri: config.authRedirectUri,
+    }),
+    credentials: 'include',
+    headers: { 'content-type': 'application/json' },
+    method: 'POST',
+  })
+  const payload: unknown = await response.json().catch(() => null)
+  if (!response.ok)
+    throw new Error(readApiMessage(payload) || 'Web Resume session exchange failed')
+  const session = readCloudSession(payload)
+  if (!session)
+    throw new Error('Web Resume session exchange returned invalid data')
+  return {
+    returnTo: consumed.returnTo || '/user',
+    session,
+    status: 'authenticated',
   }
 }
 
@@ -149,34 +176,6 @@ export function readCloudSession(value: unknown): CloudSession | undefined {
       ...(typeof user.handle === 'string' ? { handle: user.handle } : {}),
       ...(typeof user.name === 'string' ? { name: user.name } : {}),
     },
-  }
-}
-
-async function createTransientAuth(cloudbaseEnvId: string): Promise<TransientAuth> {
-  const { default: cloudbase } = await import('@cloudbase/js-sdk')
-  const storage = createMemoryStorage()
-  const app = cloudbase.init({
-    auth: { detectSessionInUrl: false, storage },
-    env: cloudbaseEnvId,
-    region: 'ap-shanghai',
-  } as unknown as Parameters<typeof cloudbase.init>[0])
-  return {
-    auth: app.auth({
-      persistence: 'none',
-      storage,
-    } as unknown as Parameters<typeof app.auth>[0]) as unknown as TransientAuth['auth'],
-  }
-}
-
-function createMemoryStorage(): SimpleStorage {
-  const values = new Map<string, string>()
-  return {
-    async getItem(key) { return values.get(key) ?? null },
-    getItemSync: key => values.get(key) ?? null,
-    async removeItem(key) { values.delete(key) },
-    removeItemSync: key => void values.delete(key),
-    async setItem(key, value) { values.set(key, value) },
-    setItemSync: (key, value) => void values.set(key, value),
   }
 }
 

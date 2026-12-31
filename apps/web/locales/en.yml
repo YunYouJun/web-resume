@@ -54,6 +54,11 @@ cloud:
   account: YunLeFun account
   account_button: Account
   autosave_help: After the first save, edits sync 2 seconds after you stop typing. Invalid drafts are preserved and clearly marked.
+  callback_back: Back to account
+  callback_loading: Completing YunLeFun sign-in…
+  callback_retry: Sign in again
+  callback_title: YunLeFun sign-in
+  callback_unavailable: Account sign-in is not enabled on this origin.
   cancel: Cancel
   clear_confirm: Clear resumes, profile details, and interface settings from this device? Cloud resumes will not be deleted.
   clear_device: Clear device data

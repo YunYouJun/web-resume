@@ -53,6 +53,11 @@ cloud:
   account: 云乐坊账号
   account_button: 账号
   autosave_help: 首次保存后，编辑内容会在停止输入 2 秒后自动同步；无效草稿也会保留并标记。
+  callback_back: 返回账号页
+  callback_loading: 正在完成云乐坊登录…
+  callback_retry: 重新登录
+  callback_title: 云乐坊登录
+  callback_unavailable: 当前域名未启用账号登录，请返回账号页。
   cancel: 取消
   clear_confirm: 确定清除这台设备上的简历、个人资料和界面设置吗？云端简历不会删除。
   clear_device: 清除本机数据

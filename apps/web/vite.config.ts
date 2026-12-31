@@ -208,7 +208,7 @@ export default defineConfig(({ isSsrBuild }) => ({
       reduceInlineStyles: false,
     },
     onFinished() {
-      generateSitemap()
+      generateSitemap({ exclude: ['/auth/callback'] })
     },
   },
 
