@@ -1,0 +1,2 @@
+import{I as e,N as o,p as a,u as r,y as i}from"./runtime-core.esm-bundler-8vT9n6Nv.js";import{n,t}from"./useApi-d90e6499-DpGkSQd5.js";var s={class:`w-full h-50 justify-center items-center`,flex:`~ col gap-4`},c=i({__name:`resume`,setup(i){let c=t(),l=n();return o(()=>{setTimeout(()=>{l.push({path:`/`,query:c.query})},1e3)}),(o,i)=>(e(),a(`div`,s,[...i[0]||=[r(`div`,{class:`op-80`},` 重定向至首页 `,-1),r(`div`,null,` Redirecting... `,-1)]]))}});export{c as default};
+//# sourceMappingURL=resume-DXdMWcJt.js.map

@@ -1,0 +1,8 @@
+function e(e,t){let n=document.implementation.createHTMLDocument(t);n.documentElement.lang=document.documentElement.lang||`zh-CN`;let r=n.createElement(`meta`);r.setAttribute(`charset`,`utf-8`),n.head.prepend(r);let i=n.createElement(`meta`);i.name=`viewport`,i.content=`width=device-width, initial-scale=1`,n.head.append(i);let a=n.createElement(`meta`);a.httpEquiv=`Content-Security-Policy`,a.content=`script-src 'none'; object-src 'none'; base-uri 'none'`,n.head.append(a);let o=Array.from(document.styleSheets,e=>Array.from(e.cssRules,e=>e.cssText).join(`
+`).replace(/url\((['"]?)([^)'"\s]+)\1\)/g,(t,n,r)=>`url(${JSON.stringify(new URL(r,e.href||document.baseURI).href)})`)).join(`
+`),s=n.createElement(`style`);s.textContent=`${o}
+html, body { margin: 0; padding: 0; background: white; color: black; }
+body > .resume { margin: 0 auto; min-width: 0; width: 100%; max-width: 210mm; box-shadow: none; }
+@media print { body > .resume { max-width: none; } }`,s.textContent=s.textContent.replace(/<\/style/gi,`<\\/style`),n.head.append(s);let c=e.cloneNode(!0);c.classList.remove(`min-w-500px`),c.querySelectorAll(`.resume-section__controls, button, script, iframe, object, embed`).forEach(e=>e.remove());for(let e of[c,...c.querySelectorAll(`*`)]){for(let t of Array.from(e.attributes))(/^on/i.test(t.name)||[`contenteditable`,`draggable`,`tabindex`].includes(t.name))&&e.removeAttribute(t.name);for(let t of[`src`,`href`]){let n=e.getAttribute(t);n&&!n.startsWith(`#`)&&e.setAttribute(t,new URL(n,document.baseURI).href)}}return n.body.append(c),`<!DOCTYPE html>
+${n.documentElement.outerHTML}`}export{e as createResumeHtml};
+//# sourceMappingURL=resume-html-Bw2Ptu70.js.map

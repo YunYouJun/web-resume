@@ -1,0 +1,84 @@
+# Web Resume
+
+> Create, edit, validate, preview, share, and export A4 PDF resumes from YAML or JSON Resume data.
+
+- Site: https://resume.yunle.fun
+- Docs: https://resume.yunle.fun/docs/
+- Source: https://github.com/YunYouJun/web-resume
+- JSON Schema: https://resume.yunle.fun/schema/resume.schema.json
+
+## Data Contract (v0.4)
+
+Web Resume prefers the **JSON Resume** canonical schema (in YAML or JSON syntax) and stores presentation-only metadata (section order, titles, icons, logos, badges, `other`, footer) under a single top-level `x-web-resume` object.
+
+Rules when generating or rewriting a resume for Web Resume:
+- Output valid YAML inside a single fenced `yaml` code block.
+- Use ISO-8601 partial dates: `YYYY`, `YYYY-MM`, or `YYYY-MM-DD`.
+- Omit `endDate` for ongoing positions or education (do not write `"至今"` or `"Present"`).
+- Keep `basics.location` as an object (`city`, `region`, `countryCode`), not a plain string.
+- Keep `projects[].keywords` and `skills[].keywords` as string arrays; store icons or logos under `x-web-resume`.
+- Preserve any existing `x-web-resume` configuration unless asked to change it.
+- Never invent personal experience, metrics, phone numbers, or emails; use `[TBD]` / `[待补充]` for missing details.
+
+## Minimal Valid YAML Template
+
+```yaml
+$schema: https://resume.yunle.fun/schema/resume.schema.json
+basics:
+  name: Your Name
+  label: Role Title
+  email: you@example.com
+  phone: '138 0000 0000'
+  url: https://example.com
+  summary: Concise summary of your experience and strengths.
+  location:
+    city: Shanghai
+    countryCode: CN
+work:
+  - name: Company Name
+    position: Software Engineer
+    startDate: 2023-06
+    summary: Key scope of ownership.
+    highlights:
+      - Delivered a measurable outcome (e.g., reduced latency by 35%).
+education:
+  - institution: University Name
+    area: Computer Science
+    studyType: Bachelor
+    startDate: 2019-09
+    endDate: 2023-06
+skills:
+  - name: Frontend
+    keywords:
+      - TypeScript
+      - Vue
+x-web-resume:
+  version: 1
+  sectionOrder:
+    - work
+    - education
+    - skills
+```
+
+## Shareable URL Query Parameters
+
+- `example`: built-in preset ID (`neutral`, `engineer`, `product`, `graduate`, `intern`, `developer`, `designer`, `personal`, `suzumiya`)
+- `template`: `classic` | `sidebar` | `compact`
+- `palette`: `blue` | `forest` | `plum` | `slate`
+- `font`: `sans` | `serif`
+- `density`: `comfortable` | `dense`
+- `photo`: `square` | `rounded` | `circle`
+- `mode`: `preview` (clean print/share view without toolbar)
+- `url`: external HTTPS YAML URL with CORS enabled
+
+Example: `https://resume.yunle.fun/?example=graduate&template=compact&palette=forest`
+
+## Local CLI Commands
+
+- Validate or migrate legacy YAML:
+  - `pnpm migrate:resume -- --input ./resume.yml --check`
+  - `pnpm migrate:resume -- --input ./resume.yml --output ./resume.v0.4.yml`
+- Export PDF:
+  - `pnpm export:pdf -- --input ./resume.yml --output ./resume.pdf`
+- Validate template/example catalog:
+  - `pnpm validate:catalog`
